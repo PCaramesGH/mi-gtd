@@ -116,8 +116,10 @@ h3{font-size:15px;color:#526b99}
 .weekly-count{border:0;cursor:pointer;font:inherit}
 .weekly-count:focus-visible{outline:3px solid #9bb8ff;outline-offset:2px}
 .weekly-project-diagnostics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:10px 0 12px}
-.weekly-project-counter{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:8px 5px;border:1px solid #dce5f2;border-radius:9px;background:#fff;color:#294575;cursor:pointer;text-align:center}
+.weekly-project-counter{position:relative;overflow:hidden;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:8px 5px;border:1px solid #dce5f2;border-radius:9px;background:#fff;color:#294575;cursor:pointer;text-align:center}
 .weekly-project-counter:hover{border-color:#8ba8e8;background:#f5f8ff}
+.weekly-project-counter .weekly-project-icon{position:absolute;right:5px;bottom:1px;font-size:34px;line-height:1;opacity:.14;pointer-events:none;filter:grayscale(.15)}
+.weekly-project-counter strong,.weekly-project-counter span,.weekly-project-counter small{position:relative;z-index:1}
 .weekly-project-counter strong{font-size:20px;line-height:1.1}
 .weekly-project-counter span{font-size:11px;line-height:1.2;font-weight:650;overflow-wrap:anywhere}
 .weekly-project-counter small{font-size:10px;color:#3157d5;text-decoration:underline}
@@ -630,14 +632,14 @@ function renderWeeklyPhases() {
     if(phase.id==='projects'){
       const d=getWeeklyData();
       const cards=[
-        ['Sin próxima acción',d.projectInfo.withoutNext.length,'projectsWithoutNext','Proyectos activos sin próxima acción'],
-        ['Estancado',d.projectInfo.stale.length,'staleProjects','Sin actividad durante más de 30 días'],
-        ['En espera / bloqueado',d.projectInfo.waitingProjects.length,'waitingProjects','Con tareas abiertas en espera'],
-        ['Necesita decisión',d.projectInfo.needsDecision.length,'needsDecision','Marcados manualmente para decidir'],
-        ['Finalizable',d.projectInfo.finalizable.length,'finalizable','Todas sus tareas completadas o archivadas']
+        ['🎯','Sin próxima acción',d.projectInfo.withoutNext.length,'projectsWithoutNext','Proyectos activos sin próxima acción'],
+        ['🧊','Estancado',d.projectInfo.stale.length,'staleProjects','Sin actividad durante más de 30 días'],
+        ['⏳','En espera / bloqueado',d.projectInfo.waitingProjects.length,'waitingProjects','Con tareas abiertas en espera'],
+        ['🤔','Necesita decisión',d.projectInfo.needsDecision.length,'needsDecision','Marcados manualmente para decidir'],
+        ['🏁','Finalizable',d.projectInfo.finalizable.length,'finalizable','Todas sus tareas completadas o archivadas']
       ];
       const diagnostics=document.createElement('div');diagnostics.className='weekly-project-diagnostics';
-      cards.forEach(([label,value,key,help])=>{const btn=document.createElement('button');btn.type='button';btn.className='weekly-project-counter';btn.title=help;btn.setAttribute('aria-label',label+': '+value+'. Revisar');const number=document.createElement('strong');number.textContent=value;const caption=document.createElement('span');caption.textContent=label;const action=document.createElement('small');action.textContent='Revisar';btn.append(number,caption,action);btn.addEventListener('click',()=>openWeeklyModal(key));diagnostics.append(btn);});
+      cards.forEach(([icon,label,value,key,help])=>{const btn=document.createElement('button');btn.type='button';btn.className='weekly-project-counter';btn.title=help;btn.setAttribute('aria-label',label+': '+value+'. Revisar');const watermark=document.createElement('span');watermark.className='weekly-project-icon';watermark.setAttribute('aria-hidden','true');watermark.textContent=icon;const number=document.createElement('strong');number.textContent=value;const caption=document.createElement('span');caption.textContent=label;const action=document.createElement('small');action.textContent='Revisar';btn.append(watermark,number,caption,action);btn.addEventListener('click',()=>openWeeklyModal(key));diagnostics.append(btn);});
       body.append(diagnostics);
     }
     const note=document.createElement('textarea');note.placeholder='Anotaciones de esta fase (opcional)';note.value=item.note;note.setAttribute('aria-label','Notas: '+phase.title);
