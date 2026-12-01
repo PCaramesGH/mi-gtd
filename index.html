@@ -91,6 +91,27 @@ h3{font-size:15px;color:#526b99}
 .project-details{padding:10px 12px;background:#fff}
 .project-count{font-size:12px;color:#64748b;font-weight:400}
 
+
+
+/* Próximas acciones: filtros, agrupación temporal y controles rápidos */
+.action-toolbar{display:grid;grid-template-columns:repeat(5,minmax(125px,1fr));gap:8px;align-items:end;margin:14px 0 10px}
+.action-toolbar .field{min-width:0}
+.action-toolbar label{font-size:11px;font-weight:650}
+.action-toolbar select{font-size:12px;padding:8px 7px}
+.action-clear{min-height:36px}
+.action-summary{font-size:12px;color:#667085;margin:8px 0 12px}
+.action-group{border:1px solid #e3eaf4;border-radius:10px;margin:12px 0;overflow:hidden}
+.action-group h3{margin:0;padding:9px 11px;background:#f5f7fb;color:#344563;font-size:13px;display:flex;justify-content:space-between;gap:8px}
+.action-group-body{padding:0 9px}
+.action-group .task:last-child{border-bottom:0}
+.action-quick-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:9px}
+.action-quick-controls button{font-size:11px;padding:6px 8px}
+.action-quick-controls input[type=date]{width:auto;max-width:145px;padding:5px 6px;font-size:11px}
+.action-quick-label{font-size:11px;color:#667085}
+.action-empty{padding:14px;border:1px dashed #d5deeb;border-radius:9px;color:#667085;font-size:13px}
+@media(max-width:850px){.action-toolbar{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:500px){.action-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}.action-clear{width:100%}.action-quick-controls input[type=date]{flex:1;min-width:120px}}
+
 @media(max-width:500px){
  body{padding:8px}
  header{padding:10px 12px}
@@ -118,7 +139,7 @@ h3{font-size:15px;color:#526b99}
 .weekly-project-diagnostics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:10px 0 12px}
 .weekly-project-counter{position:relative;overflow:hidden;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:8px 5px;border:1px solid #dce5f2;border-radius:9px;background:#fff;color:#294575;cursor:pointer;text-align:center}
 .weekly-project-counter:hover{border-color:#8ba8e8;background:#f5f8ff}
-.weekly-project-counter .weekly-project-icon{position:absolute;right:5px;bottom:1px;font-size:34px;line-height:1;opacity:.14;pointer-events:none;filter:grayscale(.15)}
+.weekly-project-counter .weekly-project-icon{position:absolute;right:5px;bottom:1px;font-size:34px;line-height:1;opacity:.24;pointer-events:none;filter:grayscale(.15)}
 .weekly-project-counter strong,.weekly-project-counter span,.weekly-project-counter small{position:relative;z-index:1}
 .weekly-project-counter strong{font-size:20px;line-height:1.1}
 .weekly-project-counter span{font-size:11px;line-height:1.2;font-weight:650;overflow-wrap:anywhere}
@@ -202,6 +223,16 @@ h3{font-size:15px;color:#526b99}
 
 <section id="view-actions" class="hidden">
 <h2>Próximas acciones</h2>
+<p class="small">Acciones disponibles, fechas próximas y seguimientos pendientes. Puedes combinar filtros y actuar directamente desde cada tarea.</p>
+<div class="action-toolbar">
+  <div class="field"><label for="actionContextFilter">Contexto</label><select id="actionContextFilter"><option value="">Todos los contextos</option></select></div>
+  <div class="field"><label for="actionProjectFilter">Proyecto</label><select id="actionProjectFilter"><option value="">Todos los proyectos</option></select></div>
+  <div class="field"><label for="actionStatusFilter">Estado</label><select id="actionStatusFilter"><option value="">Todos los estados</option><option value="active">Activas</option><option value="scheduled">Programadas</option><option value="waiting">En espera</option></select></div>
+  <div class="field"><label for="actionDateFilter">Fecha</label><select id="actionDateFilter"><option value="">Todas las fechas</option><option value="overdue">Vencidas</option><option value="today">Disponibles hoy</option><option value="future">Programadas más adelante</option><option value="nodate">Sin fecha</option><option value="waiting">En espera</option></select></div>
+  <div class="field"><label for="actionSort">Ordenar por</label><select id="actionSort"><option value="date">Fecha</option><option value="context">Contexto / prioridad</option><option value="project">Proyecto</option><option value="urgency">Urgencia de fecha límite</option></select></div>
+  <button type="button" id="clearActionFilters" class="secondary action-clear">Limpiar filtros</button>
+</div>
+<div id="actionSummary" class="action-summary" aria-live="polite"></div>
 <div id="actionTasks"></div>
 </section>
 
@@ -337,6 +368,8 @@ const WEEKLY_PHASES = [
 
 let agendaMode = 'week';
 let agendaDate = new Date();
+let actionFilters = {context:'',project:'',status:'',date:'',sort:'date'};
+
 
 function errorMessage(error) {
   $('message').textContent = error.message || String(error);
@@ -699,10 +732,7 @@ function renderAll() {
     t.status === 'inbox'
   ));
 
-  renderTasks('actionTasks', tasks.filter(t =>
-    t.kind === 'action' &&
-    ['active','scheduled','waiting'].includes(t.status)
-  ));
+  renderActionTasks();
 
   renderTasks('somedayTasks', tasks.filter(t =>
     t.kind === 'someday_maybe' && t.status !== 'completed'
@@ -793,6 +823,134 @@ $('taskDetailForm').addEventListener('submit', async e => {
   const {error}=await supabase.from('tasks').update(updates).eq('id',id).eq('workspace_id',workspaceId); btn.disabled=false;
   if(error){errorMessage(error);return;} clearMessage();closeTaskDetails();await loadAll();
 });
+
+function actionDateCategory(task) {
+  if (task.status === 'waiting') return 'waiting';
+  const today = startOfDay(new Date());
+  const due = parseLocalDate(task.due_at);
+  const available = parseLocalDate(task.available_from);
+  if (due && due < today) return 'overdue';
+  if (available && available > today) return 'future';
+  if (!task.available_from && !task.due_at) return 'nodate';
+  return 'today';
+}
+
+function populateActionFilters() {
+  const contextSelect=$('actionContextFilter'), projectSelect=$('actionProjectFilter');
+  if (!contextSelect || !projectSelect) return;
+  const oldContext=actionFilters.context, oldProject=actionFilters.project;
+  contextSelect.innerHTML='<option value="">Todos los contextos</option>'+contexts.map(c=>`<option value="${escapeText(c.id)}">${escapeText(c.name)}</option>`).join('');
+  projectSelect.innerHTML='<option value="">Todos los proyectos</option>'+projects.map(p=>`<option value="${escapeText(p.id)}">${escapeText(p.name)}</option>`).join('');
+  actionFilters.context=contexts.some(c=>c.id===oldContext)?oldContext:'';
+  actionFilters.project=projects.some(p=>p.id===oldProject)?oldProject:'';
+  contextSelect.value=actionFilters.context;
+  projectSelect.value=actionFilters.project;
+  $('actionStatusFilter').value=actionFilters.status;
+  $('actionDateFilter').value=actionFilters.date;
+  $('actionSort').value=actionFilters.sort;
+}
+
+function sortActionTasks(items) {
+  const copy=[...items];
+  const textFor=(id,list)=>list.find(x=>x.id===id)?.name?.toLocaleLowerCase('es')||'';
+  const dueValue=t=>t.due_at?String(t.due_at).slice(0,10):'9999-12-31';
+  const availableValue=t=>t.available_from?String(t.available_from).slice(0,10):'0000-00-00';
+  copy.sort((a,b)=>{
+    if(actionFilters.sort==='context') return textFor(a.context_id,contexts).localeCompare(textFor(b.context_id,contexts),'es') || dueValue(a).localeCompare(dueValue(b));
+    if(actionFilters.sort==='project') return textFor(a.project_id,projects).localeCompare(textFor(b.project_id,projects),'es') || dueValue(a).localeCompare(dueValue(b));
+    if(actionFilters.sort==='urgency') return dueValue(a).localeCompare(dueValue(b)) || availableValue(a).localeCompare(availableValue(b));
+    return availableValue(a).localeCompare(availableValue(b)) || dueValue(a).localeCompare(dueValue(b)) || (a.title||'').localeCompare(b.title||'','es');
+  });
+  return copy;
+}
+
+function addActionQuickControls(row, task) {
+  const controls=document.createElement('div');controls.className='action-quick-controls';
+  const label=document.createElement('span');label.className='action-quick-label';label.textContent='Acciones rápidas:';controls.append(label);
+
+  if(task.status!=='waiting'){
+    const postpone=document.createElement('button');postpone.type='button';postpone.className='secondary';postpone.textContent='Aplazar 1 día';
+    postpone.addEventListener('click',async()=>{
+      const tomorrow=new Date();tomorrow.setDate(tomorrow.getDate()+1);
+      const date=localDateString(tomorrow);postpone.disabled=true;
+      const {error}=await supabase.from('tasks').update({status:'scheduled',available_from:date+'T00:00:00',updated_at:new Date().toISOString()}).eq('id',task.id).eq('workspace_id',workspaceId);
+      postpone.disabled=false;if(error){errorMessage(error);return;}clearMessage();await loadAll();
+    });controls.append(postpone);
+
+    const waiting=document.createElement('button');waiting.type='button';waiting.className='secondary';waiting.textContent='En espera';
+    waiting.addEventListener('click',async()=>{
+      const person=prompt('¿De quién o de qué estás esperando respuesta?','');
+      if(person===null)return;
+      waiting.disabled=true;
+      const {error}=await supabase.from('tasks').update({status:'waiting',waiting_for:person.trim()||null,updated_at:new Date().toISOString()}).eq('id',task.id).eq('workspace_id',workspaceId);
+      waiting.disabled=false;if(error){errorMessage(error);return;}clearMessage();await loadAll();
+    });controls.append(waiting);
+  } else {
+    const resume=document.createElement('button');resume.type='button';resume.className='secondary';resume.textContent='Reactivar';
+    resume.addEventListener('click',async()=>{
+      resume.disabled=true;
+      const {error}=await supabase.from('tasks').update({status:'active',kind:'action',waiting_for:null,updated_at:new Date().toISOString()}).eq('id',task.id).eq('workspace_id',workspaceId);
+      resume.disabled=false;if(error){errorMessage(error);return;}clearMessage();await loadAll();
+    });controls.append(resume);
+  }
+
+  const dateLabel=document.createElement('label');dateLabel.className='action-quick-label';dateLabel.textContent='Cambiar fecha disponible';
+  const dateInput=document.createElement('input');dateInput.type='date';dateInput.setAttribute('aria-label','Cambiar fecha disponible de '+(task.title||'la tarea'));
+  dateInput.value=task.available_from?String(task.available_from).slice(0,10):'';
+  dateInput.addEventListener('change',async()=>{
+    dateInput.disabled=true;
+    const value=dateInput.value;
+    const {error}=await supabase.from('tasks').update({available_from:value?value+'T00:00:00':null,status:value?'scheduled':(task.status==='scheduled'?'active':task.status),updated_at:new Date().toISOString()}).eq('id',task.id).eq('workspace_id',workspaceId);
+    dateInput.disabled=false;if(error){errorMessage(error);return;}clearMessage();await loadAll();
+  });
+  controls.append(dateLabel,dateInput);
+
+  const dueLabel=document.createElement('label');dueLabel.className='action-quick-label';dueLabel.textContent='Cambiar fecha límite';
+  const dueInput=document.createElement('input');dueInput.type='date';dueInput.setAttribute('aria-label','Cambiar fecha límite de '+(task.title||'la tarea'));
+  dueInput.value=task.due_at?String(task.due_at).slice(0,10):'';
+  dueInput.addEventListener('change',async()=>{
+    dueInput.disabled=true;
+    const value=dueInput.value;
+    const {error}=await supabase.from('tasks').update({due_at:value?value+'T00:00:00':null,updated_at:new Date().toISOString()}).eq('id',task.id).eq('workspace_id',workspaceId);
+    dueInput.disabled=false;if(error){errorMessage(error);return;}clearMessage();await loadAll();
+  });
+  controls.append(dueLabel,dueInput);
+  row.append(controls);
+}
+
+function renderActionTasks() {
+  const root=$('actionTasks');if(!root)return;
+  populateActionFilters();
+  let items=tasks.filter(t=>t.kind==='action' && ['active','scheduled','waiting'].includes(t.status));
+  if(actionFilters.context)items=items.filter(t=>t.context_id===actionFilters.context);
+  if(actionFilters.project)items=items.filter(t=>t.project_id===actionFilters.project);
+  if(actionFilters.status)items=items.filter(t=>t.status===actionFilters.status);
+  if(actionFilters.date)items=items.filter(t=>actionDateCategory(t)===actionFilters.date);
+  items=sortActionTasks(items);
+  const total=tasks.filter(t=>t.kind==='action' && ['active','scheduled','waiting'].includes(t.status)).length;
+  $('actionSummary').textContent=`Mostrando ${items.length} de ${total} próximas acciones. Los filtros se pueden combinar.`;
+  root.innerHTML='';
+  if(!items.length){const empty=document.createElement('div');empty.className='action-empty';empty.textContent=total?'No hay acciones que coincidan con los filtros seleccionados.':'No tienes próximas acciones pendientes.';root.append(empty);return;}
+
+  const groups=[
+    {key:'overdue',title:'Vencidas'},
+    {key:'today',title:'Disponibles hoy'},
+    {key:'future',title:'Programadas para más adelante'},
+    {key:'waiting',title:'En espera'},
+    {key:'nodate',title:'Sin fecha'}
+  ];
+  groups.forEach(group=>{
+    const groupItems=items.filter(t=>actionDateCategory(t)===group.key);
+    if(!groupItems.length)return;
+    const section=document.createElement('section');section.className='action-group';
+    const heading=document.createElement('h3');const title=document.createElement('span');title.textContent=group.title;const count=document.createElement('span');count.textContent=groupItems.length;heading.append(title,count);
+    const body=document.createElement('div');body.className='action-group-body';body.id='action-group-'+group.key;
+    section.append(heading,body);root.append(section);
+    renderTasks(body.id,groupItems);
+    [...body.children].forEach((row,index)=>addActionQuickControls(row,groupItems[index]));
+  });
+}
+
 function renderTasks(containerId, items) {
   const container=$(containerId); container.innerHTML='';
   if(!items.length){container.textContent='No hay elementos en este apartado.';return;}
@@ -1496,6 +1654,21 @@ document.querySelectorAll('[data-view]').forEach(button => {
     if (currentView === 'history') renderHistory();
     if (currentView === 'weekly') loadWeeklyReview();
   });
+});
+
+/* FILTROS DE PRÓXIMAS ACCIONES */
+[
+  ['actionContextFilter','context'],
+  ['actionProjectFilter','project'],
+  ['actionStatusFilter','status'],
+  ['actionDateFilter','date'],
+  ['actionSort','sort']
+].forEach(([id,key])=>{
+  $(id).addEventListener('change',e=>{actionFilters[key]=e.target.value;renderActionTasks();});
+});
+$('clearActionFilters').addEventListener('click',()=>{
+  actionFilters={context:'',project:'',status:'',date:'',sort:'date'};
+  populateActionFilters();renderActionTasks();
 });
 
 /* CONTROLES DE AGENDA */
