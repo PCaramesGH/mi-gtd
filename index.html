@@ -232,6 +232,23 @@ h3{font-size:15px;color:#526b99}
   <div class="field"><label for="actionSort">Ordenar por</label><select id="actionSort"><option value="date">Fecha</option><option value="context">Contexto / prioridad</option><option value="project">Proyecto</option><option value="urgency">Urgencia de fecha límite</option></select></div>
   <button type="button" id="clearActionFilters" class="secondary action-clear">Limpiar filtros</button>
 </div>
+<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0">
+  <button type="button" id="openPdfExport" class="secondary">▤ Exportar tareas a PDF</button>
+</div>
+<div id="pdfExportPanel" class="weekly-overview hidden" aria-label="Configuración de exportación PDF">
+  <h3 style="margin-top:0">Preparar documento PDF</h3>
+  <p class="small">Elige cómo organizar las tareas. Se abrirá la vista de impresión para imprimir o guardar el documento como PDF.</p>
+  <div class="grid">
+    <div class="field"><label for="pdfMode">Organización</label><select id="pdfMode"><option value="date">Por fecha</option><option value="project">Por proyecto</option><option value="context">Por contexto</option><option value="custom">Lista personalizada</option></select></div>
+    <div class="field"><label for="pdfStatus">Estado</label><select id="pdfStatus"><option value="">Todos los estados</option><option value="inbox">Bandeja</option><option value="active">Activas</option><option value="scheduled">Programadas</option><option value="waiting">En espera</option><option value="completed">Realizadas</option><option value="archived">Archivadas</option></select></div>
+    <div class="field"><label for="pdfProject">Proyecto</label><select id="pdfProject"><option value="">Todos los proyectos</option></select></div>
+    <div class="field"><label for="pdfContext">Contexto</label><select id="pdfContext"><option value="">Todos los contextos</option></select></div>
+    <div class="field"><label for="pdfFrom">Desde fecha</label><input id="pdfFrom" type="date"></div>
+    <div class="field"><label for="pdfTo">Hasta fecha</label><input id="pdfTo" type="date"></div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button type="button" id="generateTasksPdf">Generar documento</button><button type="button" id="closePdfExport" class="secondary">Cancelar</button></div>
+  <p id="pdfExportMessage" class="small" aria-live="polite"></p>
+</div>
 <div id="actionSummary" class="action-summary" aria-live="polite"></div>
 <div id="actionTasks"></div>
 </section>
@@ -823,6 +840,80 @@ $('taskDetailForm').addEventListener('submit', async e => {
   const {error}=await supabase.from('tasks').update(updates).eq('id',id).eq('workspace_id',workspaceId); btn.disabled=false;
   if(error){errorMessage(error);return;} clearMessage();closeTaskDetails();await loadAll();
 });
+
+function populatePdfExportFilters() {
+  const project=$('pdfProject'), context=$('pdfContext');
+  const oldProject=project.value, oldContext=context.value;
+  project.innerHTML='<option value="">Todos los proyectos</option>'+projects.map(p=>`<option value="${escapeText(p.id)}">${escapeText(p.name)}</option>`).join('');
+  context.innerHTML='<option value="">Todos los contextos</option>'+contexts.map(c=>`<option value="${escapeText(c.id)}">${escapeText(c.name)}</option>`).join('');
+  project.value=projects.some(p=>p.id===oldProject)?oldProject:'';
+  context.value=contexts.some(c=>c.id===oldContext)?oldContext:'';
+}
+
+function pdfDate(value) {
+  if(!value)return '—';
+  const d=parseLocalDate(value);
+  return d?d.toLocaleDateString('es-ES') : String(value).slice(0,10);
+}
+
+function generateTasksPdf() {
+  const mode=$('pdfMode').value, status=$('pdfStatus').value;
+  const projectId=$('pdfProject').value, contextId=$('pdfContext').value;
+  const from=$('pdfFrom').value, to=$('pdfTo').value;
+  if(from && to && from>to){$('pdfExportMessage').textContent='La fecha inicial no puede ser posterior a la fecha final.';return;}
+
+  let items=[...tasks];
+  if(status)items=items.filter(t=>t.status===status);
+  if(projectId)items=items.filter(t=>t.project_id===projectId);
+  if(contextId)items=items.filter(t=>t.context_id===contextId);
+  if(from || to){items=items.filter(t=>{
+    const dates=[t.available_from,t.due_at].filter(Boolean).map(v=>String(v).slice(0,10));
+    if(!dates.length)return false;
+    return dates.some(d=>(!from||d>=from)&&(!to||d<=to));
+  });}
+
+  const projectName=t=>projects.find(p=>p.id===t.project_id)?.name||'Sin proyecto';
+  const contextName=t=>contexts.find(c=>c.id===t.context_id)?.name||'Sin contexto';
+  const statusName={inbox:'Bandeja',active:'Activa',scheduled:'Programada',waiting:'En espera',completed:'Realizada',archived:'Archivada'};
+  const today=localDateString(new Date());
+  const dateCategory=t=>{
+    if(t.status==='waiting')return 'En espera';
+    const due=t.due_at?String(t.due_at).slice(0,10):'';
+    const available=t.available_from?String(t.available_from).slice(0,10):'';
+    if(due && due<today && t.status!=='completed' && t.status!=='archived')return 'Vencidas';
+    if(available && available>today)return 'Próximas';
+    if(available || due)return 'Disponibles hoy / con fecha';
+    return 'Sin fecha';
+  };
+  const groups=[];
+  if(mode==='date'){
+    ['Vencidas','Disponibles hoy / con fecha','Próximas','En espera','Sin fecha'].forEach(label=>{
+      const group=items.filter(t=>dateCategory(t)===label);
+      if(group.length)groups.push({title:label,items:group});
+    });
+  } else if(mode==='project'){
+    const names=[...new Set(items.map(projectName))].sort((a,b)=>a.localeCompare(b,'es'));
+    names.forEach(name=>{const group=items.filter(t=>projectName(t)===name);if(group.length)groups.push({title:name,items:group});});
+  } else if(mode==='context'){
+    const names=[...new Set(items.map(contextName))].sort((a,b)=>a.localeCompare(b,'es'));
+    names.forEach(name=>{const group=items.filter(t=>contextName(t)===name);if(group.length)groups.push({title:name,items:group});});
+  } else {
+    groups.push({title:'Tareas seleccionadas',items});
+  }
+  if(!items.length){$('pdfExportMessage').textContent='No hay tareas que coincidan con los criterios seleccionados.';return;}
+
+  const modeName={date:'Por fecha',project:'Por proyecto',context:'Por contexto',custom:'Lista personalizada'}[mode];
+  const generated=new Date().toLocaleString('es-ES',{dateStyle:'long',timeStyle:'short'});
+  const rows=groups.map(group=>`<section class="group"><h2>${escapeText(group.title)} <small>(${group.items.length})</small></h2><table><thead><tr><th class="check"></th><th>Tarea</th><th>Proyecto</th><th>Contexto</th><th>Disponible</th><th>Fecha límite</th><th>Estado</th></tr></thead><tbody>${group.items.sort((a,b)=>(a.due_at||'9999').localeCompare(b.due_at||'9999')||(a.title||'').localeCompare(b.title||'','es')).map(t=>`<tr><td class="check">□</td><td><strong>${escapeText(t.title||'Sin título')}</strong>${t.notes?`<div class="notes">${escapeText(t.notes)}</div>`:''}${t.waiting_for?`<div class="notes">Esperando a: ${escapeText(t.waiting_for)}</div>`:''}</td><td>${escapeText(projectName(t))}</td><td>${escapeText(contextName(t))}</td><td>${pdfDate(t.available_from)}</td><td>${pdfDate(t.due_at)}</td><td>${statusName[t.status]||escapeText(t.status||'—')}</td></tr>`).join('')}</tbody></table></section>`).join('');
+  const printWindow=window.open('','_blank');
+  if(!printWindow){$('pdfExportMessage').textContent='El navegador ha bloqueado la ventana. Permite las ventanas emergentes para esta página y vuelve a intentarlo.';return;}
+  printWindow.document.open();
+  printWindow.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Mi GTD - ${escapeText(modeName)}</title><style>
+    @page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#202b42;font-size:10px;margin:0}header{border-bottom:2px solid #3157d5;padding-bottom:8px;margin-bottom:14px}h1{font-size:20px;margin:0 0 4px;color:#294575}header p{margin:0;color:#667085;font-size:10px}.meta{margin-top:6px;color:#667085;font-size:9px}.group{margin:0 0 17px;break-inside:auto}.group h2{font-size:13px;color:#294575;background:#edf3ff;padding:7px;margin:0 0 5px;break-after:avoid}.group h2 small{font-size:10px;color:#667085;font-weight:normal}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #dce3ed;padding:5px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#f3f5f9;font-size:9px}td{font-size:9px}th:nth-child(2){width:29%}th:nth-child(3),th:nth-child(4){width:13%}th:nth-child(5),th:nth-child(6){width:10%}th:nth-child(7){width:10%}.check{width:22px;text-align:center;font-size:15px}.notes{color:#667085;font-size:8px;margin-top:3px;white-space:pre-wrap}tr{break-inside:avoid}footer{margin-top:12px;border-top:1px solid #dce3ed;padding-top:6px;color:#667085;font-size:8px}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+    </style></head><body><header><h1>Mi GTD · Tareas</h1><p>Organización: ${escapeText(modeName)}</p><div class="meta">Generado el ${escapeText(generated)} · ${items.length} tareas</div></header>${rows}<footer>Documento generado desde Mi GTD.</footer><script>window.addEventListener('load',()=>setTimeout(()=>window.print(),300));<\/script></body></html>`);
+  printWindow.document.close();
+  $('pdfExportMessage').textContent=`Documento preparado: ${items.length} tareas.`;
+}
 
 function actionDateCategory(task) {
   if (task.status === 'waiting') return 'waiting';
@@ -1655,6 +1746,11 @@ document.querySelectorAll('[data-view]').forEach(button => {
     if (currentView === 'weekly') loadWeeklyReview();
   });
 });
+
+/* EXPORTACIÓN DE TAREAS A PDF */
+$('openPdfExport').addEventListener('click',()=>{populatePdfExportFilters();$('pdfExportPanel').classList.remove('hidden');$('pdfExportMessage').textContent='';});
+$('closePdfExport').addEventListener('click',()=>$('pdfExportPanel').classList.add('hidden'));
+$('generateTasksPdf').addEventListener('click',generateTasksPdf);
 
 /* FILTROS DE PRÓXIMAS ACCIONES */
 [
