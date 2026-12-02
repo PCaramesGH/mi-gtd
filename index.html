@@ -99,6 +99,7 @@ h3{font-size:15px;color:#526b99}
 .global-search-head input{flex:1;min-width:220px}
 .global-search-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px}
 .global-search-filters select,.action-toolbar select[multiple]{min-height:88px;font-size:12px;padding:6px}
+.pdf-multi-select{min-height:88px;font-size:12px;padding:6px}
 .global-search-results{margin-top:10px;max-height:420px;overflow:auto}
 .global-search-result{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px;border-bottom:1px solid #e8edf5;background:#fff}
 .global-search-result strong{display:block;overflow-wrap:anywhere}
@@ -271,11 +272,13 @@ h3{font-size:15px;color:#526b99}
   <p class="small">Elige cómo organizar las tareas. Se abrirá la vista de impresión para imprimir o guardar el documento como PDF.</p>
   <div class="grid">
     <div class="field"><label for="pdfMode">Organización</label><select id="pdfMode"><option value="date">Por fecha</option><option value="project">Por proyecto</option><option value="context">Por contexto</option><option value="custom">Lista personalizada</option></select></div>
-    <div class="field"><label for="pdfStatus">Estado</label><select id="pdfStatus"><option value="">Todos los estados</option><option value="inbox">Bandeja</option><option value="active">Activas</option><option value="scheduled">Programadas</option><option value="waiting">En espera</option><option value="completed">Realizadas</option><option value="archived">Archivadas</option></select></div>
-    <div class="field"><label for="pdfProject">Proyecto</label><select id="pdfProject"><option value="">Todos los proyectos</option></select></div>
-    <div class="field"><label for="pdfContext">Contexto</label><select id="pdfContext"><option value="">Todos los contextos</option></select></div>
+    <div class="field"><label for="pdfStatus">Estados (varios)</label><select id="pdfStatus" class="pdf-multi-select" multiple size="4"><option value="inbox">Bandeja</option><option value="active">Activas</option><option value="scheduled">Programadas</option><option value="waiting">En espera</option><option value="completed">Realizadas</option><option value="archived">Archivadas</option></select></div>
+    <div class="field"><label for="pdfProject">Proyectos (varios)</label><select id="pdfProject" class="pdf-multi-select" multiple size="4"></select></div>
+    <div class="field"><label for="pdfContext">Contextos (varios)</label><select id="pdfContext" class="pdf-multi-select" multiple size="4"></select></div>
+    <div class="field"><label for="pdfDateCategory">Fechas (varias)</label><select id="pdfDateCategory" class="pdf-multi-select" multiple size="4"><option value="overdue">Vencidas</option><option value="today">Disponibles hoy</option><option value="future">Programadas más adelante</option><option value="waiting">En espera</option><option value="nodate">Sin fecha</option></select></div>
     <div class="field"><label for="pdfFrom">Desde fecha</label><input id="pdfFrom" type="date"></div>
     <div class="field"><label for="pdfTo">Hasta fecha</label><input id="pdfTo" type="date"></div>
+    <p class="multi-filter-help">Puedes seleccionar varias opciones en cada lista. En ordenador, mantén Ctrl (o Cmd en Mac); en móvil, toca las opciones que quieras incluir. Las selecciones de una misma lista se combinan entre sí; las listas diferentes se aplican conjuntamente.</p>
   </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button type="button" id="generateTasksPdf">Generar documento</button><button type="button" id="closePdfExport" class="secondary">Cancelar</button></div>
   <p id="pdfExportMessage" class="small" aria-live="polite"></p>
@@ -878,13 +881,12 @@ $('taskDetailForm').addEventListener('submit', async e => {
 
 function populatePdfExportFilters() {
   const project=$('pdfProject'), context=$('pdfContext');
-  const oldProject=project.value, oldContext=context.value;
-  project.innerHTML='<option value="">Todos los proyectos</option>'+projects.map(p=>`<option value="${escapeText(p.id)}">${escapeText(p.name)}</option>`).join('');
-  context.innerHTML='<option value="">Todos los contextos</option>'+contexts.map(c=>`<option value="${escapeText(c.id)}">${escapeText(c.name)}</option>`).join('');
-  project.value=projects.some(p=>p.id===oldProject)?oldProject:'';
-  context.value=contexts.some(c=>c.id===oldContext)?oldContext:'';
+  const oldProjects=selectedValues(project), oldContexts=selectedValues(context);
+  project.innerHTML=projects.map(p=>`<option value="${escapeText(p.id)}">${escapeText(p.name)}</option>`).join('');
+  context.innerHTML=contexts.map(c=>`<option value="${escapeText(c.id)}">${escapeText(c.name)}</option>`).join('');
+  setSelectedValues(project,oldProjects.filter(id=>projects.some(p=>p.id===id)));
+  setSelectedValues(context,oldContexts.filter(id=>contexts.some(c=>c.id===id)));
 }
-
 function pdfDate(value) {
   if(!value)return '—';
   const d=parseLocalDate(value);
@@ -892,15 +894,19 @@ function pdfDate(value) {
 }
 
 function generateTasksPdf() {
-  const mode=$('pdfMode').value, status=$('pdfStatus').value;
-  const projectId=$('pdfProject').value, contextId=$('pdfContext').value;
+  const mode=$('pdfMode').value;
+  const statuses=selectedValues($('pdfStatus'));
+  const projectIds=selectedValues($('pdfProject'));
+  const contextIds=selectedValues($('pdfContext'));
+  const dateCategories=selectedValues($('pdfDateCategory'));
   const from=$('pdfFrom').value, to=$('pdfTo').value;
   if(from && to && from>to){$('pdfExportMessage').textContent='La fecha inicial no puede ser posterior a la fecha final.';return;}
 
   let items=[...tasks];
-  if(status)items=items.filter(t=>t.status===status);
-  if(projectId)items=items.filter(t=>t.project_id===projectId);
-  if(contextId)items=items.filter(t=>t.context_id===contextId);
+  if(statuses.length)items=items.filter(t=>statuses.includes(t.status));
+  if(projectIds.length)items=items.filter(t=>projectIds.includes(t.project_id));
+  if(contextIds.length)items=items.filter(t=>contextIds.includes(t.context_id));
+  if(dateCategories.length)items=items.filter(t=>dateCategories.includes(actionDateCategory(t)));
   if(from || to){items=items.filter(t=>{
     const dates=[t.available_from,t.due_at].filter(Boolean).map(v=>String(v).slice(0,10));
     if(!dates.length)return false;
