@@ -105,6 +105,9 @@ h3{font-size:15px;color:#526b99}
 .global-search-result strong{display:block;overflow-wrap:anywhere}
 .global-search-result small{display:block;color:#667085;margin-top:3px}
 .multi-filter-help{grid-column:1/-1;margin:0;color:#667085;font-size:11px}
+#accountAndBackup hr{border:0;border-top:1px solid #e8edf5}
+#signupForm{border-top:1px solid #e8edf5;padding-top:12px}
+#signupForm h3{margin-top:0}
 @media(max-width:650px){.action-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}.action-toolbar select[multiple]{min-height:76px}.global-search-result{align-items:flex-start;flex-direction:column}}
 /* Próximas acciones: filtros, agrupación temporal y controles rápidos */
 .action-toolbar{display:grid;grid-template-columns:repeat(5,minmax(125px,1fr));gap:8px;align-items:end;margin:14px 0 10px}
@@ -189,11 +192,33 @@ h3{font-size:15px;color:#526b99}
 <section id="login">
 <h2>Iniciar sesión</h2>
 <form id="loginForm">
-<input id="email" type="email" placeholder="Correo electrónico" required>
-<input id="password" type="password" placeholder="Contraseña" required>
+<input id="email" type="email" placeholder="Correo electrónico" autocomplete="username" required>
+<input id="password" type="password" placeholder="Contraseña" autocomplete="current-password" required>
 <button type="submit">Entrar</button>
 </form>
-<p id="message"></p>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+<button type="button" id="showSignup" class="secondary">Crear cuenta nueva</button>
+<button type="button" id="forgotPassword" class="secondary">He olvidado mi contraseña</button>
+</div>
+<form id="signupForm" class="hidden" style="margin-top:14px">
+<h3 style="width:100%;margin-bottom:0">Crear una cuenta nueva</h3>
+<input id="signupEmail" type="email" placeholder="Correo electrónico" autocomplete="email" required>
+<input id="signupPassword" type="password" placeholder="Contraseña (mínimo 8 caracteres)" autocomplete="new-password" minlength="8" required>
+<input id="signupPasswordConfirm" type="password" placeholder="Repite la contraseña" autocomplete="new-password" minlength="8" required>
+<button type="submit">Registrarme</button>
+<button type="button" id="cancelSignup" class="secondary">Cancelar</button>
+</form>
+<p id="message" aria-live="polite"></p>
+</section>
+<section id="passwordRecovery" class="hidden">
+<h2>Establecer nueva contraseña</h2>
+<p class="small">Escribe la nueva contraseña para tu cuenta.</p>
+<form id="recoveryForm">
+<input id="recoveryPassword" type="password" placeholder="Nueva contraseña (mínimo 8 caracteres)" minlength="8" autocomplete="new-password" required>
+<input id="recoveryPasswordConfirm" type="password" placeholder="Repite la nueva contraseña" minlength="8" autocomplete="new-password" required>
+<button type="submit">Guardar nueva contraseña</button>
+</form>
+<p id="recoveryMessage" class="small" aria-live="polite"></p>
 </section>
 
 <div id="application" class="hidden">
@@ -365,8 +390,39 @@ h3{font-size:15px;color:#526b99}
 <div id="contextsList"></div>
 </section>
 
-<section>
-<button id="export" title="Exportar copia de seguridad" aria-label="Exportar copia de seguridad">↓</button>
+<section id="accountAndBackup">
+<h2>Cuenta y copias de seguridad</h2>
+<div class="grid">
+  <div class="field">
+    <strong>Descargar copia de seguridad</strong>
+    <p class="small">Guarda tus tareas, proyectos, áreas, contextos, etiquetas y revisiones semanales en un archivo JSON.</p>
+    <button id="export" type="button">Descargar copia de seguridad</button>
+  </div>
+  <div class="field">
+    <strong>Restaurar una copia</strong>
+    <p class="small">La restauración combina los datos de la copia con los actuales. Actualiza los registros con el mismo identificador y no borra los que no estén en el archivo.</p>
+    <input id="importBackupFile" type="file" accept=".json,application/json">
+    <button id="restoreBackup" type="button" class="secondary" disabled>Revisar y restaurar copia</button>
+  </div>
+</div>
+<p id="backupStatus" class="small" aria-live="polite">Aún no se ha descargado una copia desde este dispositivo.</p>
+<hr style="border:0;border-top:1px solid #e8edf5;margin:18px 0">
+<h3>Datos de acceso</h3>
+<div class="grid">
+  <form id="changePasswordForm" class="field" style="display:flex;flex-direction:column">
+    <strong>Cambiar contraseña</strong>
+    <input id="currentPasswordForChange" type="password" placeholder="Nueva contraseña" minlength="8" autocomplete="new-password" required>
+    <input id="confirmPasswordForChange" type="password" placeholder="Repite la nueva contraseña" minlength="8" autocomplete="new-password" required>
+    <button type="submit">Actualizar contraseña</button>
+    <span id="passwordChangeMessage" class="small" aria-live="polite"></span>
+  </form>
+  <form id="changeEmailForm" class="field" style="display:flex;flex-direction:column">
+    <strong>Cambiar correo electrónico</strong>
+    <input id="newAccountEmail" type="email" placeholder="Nuevo correo electrónico" autocomplete="email" required>
+    <button type="submit" class="secondary">Solicitar cambio de correo</button>
+    <span id="emailChangeMessage" class="small" aria-live="polite"></span>
+  </form>
+</div>
 </section>
 
 </div>
@@ -1631,6 +1687,8 @@ async function startApp(user) {
 
     $('userEmail').textContent = user.email;
     $('login').classList.add('hidden');
+    $('passwordRecovery').classList.add('hidden');
+    updateBackupStatus();
     $('application').classList.remove('hidden');
 
     startRealtime();
@@ -1642,23 +1700,87 @@ async function startApp(user) {
   }
 }
 
-/* INICIO DE SESIÓN */
+/* AUTENTICACIÓN Y GESTIÓN DE CUENTA */
+
+const authRedirectUrl = () => window.location.origin + window.location.pathname;
 
 $('loginForm').addEventListener('submit', async e => {
   e.preventDefault();
   $('message').textContent = 'Conectando...';
-
   const { data, error } = await supabase.auth.signInWithPassword({
-    email: $('email').value.trim(),
-    password: $('password').value
+    email: $('email').value.trim(), password: $('password').value
   });
-
-  if (error) {
-    errorMessage(error);
-    return;
-  }
-
+  if (error) { errorMessage(error); return; }
   await startApp(data.user);
+});
+
+$('showSignup').addEventListener('click', () => {
+  $('signupForm').classList.remove('hidden');
+  $('signupEmail').value = $('email').value.trim();
+  $('message').textContent = '';
+});
+$('cancelSignup').addEventListener('click', () => $('signupForm').classList.add('hidden'));
+
+$('signupForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const email = $('signupEmail').value.trim();
+  const password = $('signupPassword').value;
+  if (password !== $('signupPasswordConfirm').value) {
+    $('message').textContent = 'Las contraseñas no coinciden.'; return;
+  }
+  if (password.length < 8) { $('message').textContent = 'La contraseña debe tener al menos 8 caracteres.'; return; }
+  $('message').textContent = 'Creando la cuenta...';
+  const { data, error } = await supabase.auth.signUp({
+    email, password, options: { emailRedirectTo: authRedirectUrl() }
+  });
+  if (error) { errorMessage(error); return; }
+  $('signupForm').classList.add('hidden');
+  if (data.session && data.user) {
+    $('message').textContent = 'Cuenta creada. Preparando tu espacio personal...';
+    await startApp(data.user);
+  } else {
+    $('message').textContent = 'Solicitud de registro enviada. Revisa tu correo y confirma la cuenta para poder entrar. Al registrarte, Mi GTD debe crear automáticamente tu espacio personal.';
+  }
+});
+
+$('forgotPassword').addEventListener('click', async () => {
+  const email = $('email').value.trim();
+  if (!email) { $('message').textContent = 'Escribe primero tu correo electrónico en el campo de acceso.'; $('email').focus(); return; }
+  $('message').textContent = 'Enviando el enlace de recuperación...';
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: authRedirectUrl() });
+  $('message').textContent = error ? (error.message || String(error)) : 'Si el correo está registrado, recibirás un enlace para restablecer la contraseña. Revisa también la carpeta de correo no deseado.';
+});
+
+$('recoveryForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const password = $('recoveryPassword').value;
+  if (password !== $('recoveryPasswordConfirm').value) { $('recoveryMessage').textContent = 'Las contraseñas no coinciden.'; return; }
+  if (password.length < 8) { $('recoveryMessage').textContent = 'La contraseña debe tener al menos 8 caracteres.'; return; }
+  $('recoveryMessage').textContent = 'Actualizando contraseña...';
+  const { data, error } = await supabase.auth.updateUser({ password });
+  if (error) { $('recoveryMessage').textContent = error.message || String(error); return; }
+  $('passwordRecovery').classList.add('hidden');
+  $('recoveryMessage').textContent = 'Contraseña actualizada correctamente.';
+  if (data.user) await startApp(data.user);
+});
+
+$('changePasswordForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const password = $('currentPasswordForChange').value;
+  if (password !== $('confirmPasswordForChange').value) { $('passwordChangeMessage').textContent = 'Las contraseñas no coinciden.'; return; }
+  if (password.length < 8) { $('passwordChangeMessage').textContent = 'Utiliza al menos 8 caracteres.'; return; }
+  $('passwordChangeMessage').textContent = 'Actualizando...';
+  const { error } = await supabase.auth.updateUser({ password });
+  $('passwordChangeMessage').textContent = error ? (error.message || String(error)) : 'Contraseña actualizada.';
+  if (!error) { $('changePasswordForm').reset(); }
+});
+
+$('changeEmailForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('emailChangeMessage').textContent = 'Enviando solicitud...';
+  const { error } = await supabase.auth.updateUser({ email: $('newAccountEmail').value.trim() });
+  $('emailChangeMessage').textContent = error ? (error.message || String(error)) : 'Solicitud enviada. Confirma el cambio desde el correo que te envíe Supabase; puede pedir confirmación en la dirección actual y en la nueva.';
+  if (!error) $('changeEmailForm').reset();
 });
 
 /* CAPTURA */
@@ -1908,55 +2030,160 @@ $('logout').onclick = async () => {
   clearMessage();
 };
 
-/* EXPORTAR DATOS */
+/* COPIAS DE SEGURIDAD Y RESTAURACIÓN */
 
-$('export').onclick = () => {
-  const backup = {
-    exported_at: new Date().toISOString(),
-    tasks,
-    projects,
-    areas,
-    contexts
-  };
-
-  const blob = new Blob(
-    [JSON.stringify(backup, null, 2)],
-    { type: 'application/json' }
-  );
-
+function downloadJsonFile(payload, filename) {
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-
-  a.href = url;
-  a.download = 'mi-gtd-copia.json';
-  a.click();
-
-  URL.revokeObjectURL(url);
-};
-
-/* RECUPERAR SESIÓN */
-
-const { data: sessionData } = await supabase.auth.getSession();
-
-if (sessionData.session) {
-  await startApp(sessionData.session.user);
+  a.href = url; a.download = filename; a.style.display = 'none';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
+async function createBackupPayload() {
+  const results = await Promise.all([
+    supabase.from('tasks').select('*').eq('workspace_id', workspaceId),
+    supabase.from('projects').select('*').eq('workspace_id', workspaceId),
+    supabase.from('areas').select('*').eq('workspace_id', workspaceId),
+    supabase.from('contexts').select('*').eq('workspace_id', workspaceId),
+    supabase.from('weekly_reviews').select('*').eq('workspace_id', workspaceId).eq('user_id', currentUser.id),
+    supabase.from('tags').select('*').eq('workspace_id', workspaceId)
+  ]);
+  for (const result of results) if (result.error) throw result.error;
+  const taskRows = results[0].data || [];
+  let taskTagRows = [];
+  if (taskRows.length) {
+    const relation = await supabase.from('task_tags').select('*').in('task_id', taskRows.map(t => t.id));
+    if (relation.error) throw relation.error;
+    taskTagRows = relation.data || [];
+  }
+  const { data: workspace, error: workspaceError } = await supabase.from('workspaces').select('id,name').eq('id', workspaceId).single();
+  if (workspaceError) throw workspaceError;
+  return {
+    format: 'mi-gtd-backup', version: 2, exported_at: new Date().toISOString(),
+    user_email: currentUser.email || null, workspace,
+    data: {
+      tasks: taskRows, projects: results[1].data || [], areas: results[2].data || [],
+      contexts: results[3].data || [], weekly_reviews: results[4].data || [],
+      tags: results[5].data || [], task_tags: taskTagRows
+    }
+  };
+}
+
+function updateBackupStatus() {
+  const key = 'miGtdLastBackup_' + (currentUser?.id || '');
+  const value = localStorage.getItem(key);
+  $('backupStatus').textContent = value
+    ? 'Última copia descargada desde este dispositivo: ' + new Date(value).toLocaleString('es-ES') + '. La fecha no se sincroniza entre dispositivos.'
+    : 'Aún no se ha descargado una copia desde este dispositivo.';
+}
+
+$('export').onclick = async () => {
+  $('backupStatus').textContent = 'Preparando copia de seguridad...';
+  try {
+    const backup = await createBackupPayload();
+    const stamp = new Date().toISOString().slice(0, 10);
+    downloadJsonFile(backup, `mi-gtd-copia-${stamp}.json`);
+    localStorage.setItem('miGtdLastBackup_' + currentUser.id, backup.exported_at);
+    updateBackupStatus();
+  } catch (error) {
+    $('backupStatus').textContent = 'No se pudo crear la copia: ' + (error.message || String(error));
+  }
+};
+
+let selectedBackupFile = null;
+$('importBackupFile').addEventListener('change', e => {
+  selectedBackupFile = e.target.files?.[0] || null;
+  $('restoreBackup').disabled = !selectedBackupFile;
+  $('backupStatus').textContent = selectedBackupFile ? `Archivo seleccionado: ${selectedBackupFile.name}` : 'No hay archivo seleccionado.';
+});
+
+async function upsertBackupRows(table, rows, conflict = 'id', transform = row => row) {
+  if (!Array.isArray(rows) || !rows.length) return;
+  const prepared = rows.map(row => transform({ ...row, workspace_id: workspaceId }));
+  for (let i = 0; i < prepared.length; i += 100) {
+    const { error } = await supabase.from(table).upsert(prepared.slice(i, i + 100), { onConflict: conflict });
+    if (error) throw new Error(`Error restaurando ${table}: ${error.message}`);
+  }
+}
+
+$('restoreBackup').addEventListener('click', async () => {
+  if (!selectedBackupFile || !workspaceId || !currentUser) return;
+  let backup;
+  try { backup = JSON.parse(await selectedBackupFile.text()); }
+  catch { $('backupStatus').textContent = 'El archivo no contiene un JSON válido.'; return; }
+  const data = backup?.data || backup;
+  const expectedArrays = ['tasks','projects','areas','contexts'];
+  if (!data || !expectedArrays.every(key => Array.isArray(data[key]))) {
+    $('backupStatus').textContent = 'El archivo no parece una copia válida de Mi GTD.'; return;
+  }
+  if (backup.workspace?.id && backup.workspace.id !== workspaceId) {
+    $('backupStatus').textContent = 'Esta copia pertenece a otro espacio de trabajo. Por seguridad, solo se permite restaurar en el espacio de origen.'; return;
+  }
+  const counts = ['tasks','projects','areas','contexts','weekly_reviews','tags','task_tags']
+    .map(key => `${(data[key] || []).length} ${key}`).join(', ');
+  const accepted = confirm(`Se combinarán estos datos con el espacio actual:
+${counts}
+
+Los registros con el mismo ID se actualizarán. Los registros actuales que no estén en la copia NO se borrarán. Antes se descargará una copia de seguridad del estado actual. ¿Continuar?`);
+  if (!accepted) return;
+  $('restoreBackup').disabled = true;
+  $('backupStatus').textContent = 'Creando copia preventiva y restaurando datos...';
+  try {
+    const safetyCopy = await createBackupPayload();
+    downloadJsonFile(safetyCopy, `mi-gtd-antes-de-restaurar-${new Date().toISOString().slice(0,10)}.json`);
+    // Restauración por dependencias: catálogos primero, tareas después y relaciones al final.
+    await upsertBackupRows('areas', data.areas || []);
+    await upsertBackupRows('contexts', data.contexts || []);
+    await upsertBackupRows('projects', data.projects || []);
+    await upsertBackupRows('tags', data.tags || []);
+    await upsertBackupRows('tasks', data.tasks || []);
+    await upsertBackupRows('task_tags', data.task_tags || [], 'task_id,tag_id', row => { delete row.workspace_id; return row; });
+    await upsertBackupRows('weekly_reviews', data.weekly_reviews || [], 'id', row => ({ ...row, user_id: currentUser.id }));
+    await loadAll();
+    if (currentView === 'weekly') await loadWeeklyReview();
+    $('backupStatus').textContent = 'Restauración completada. Los datos se han combinado; no se han eliminado registros.';
+    selectedBackupFile = null; $('importBackupFile').value = '';
+  } catch (error) {
+    $('backupStatus').textContent = 'La restauración se ha detenido por un error. Puede haberse aplicado una parte; no se han borrado datos. Detalle: ' + (error.message || String(error));
+    await loadAll();
+  } finally {
+    $('restoreBackup').disabled = !selectedBackupFile;
+  }
+});
+
+/* RECUPERAR SESIÓN Y DETECTAR ENLACES DE RECUPERACIÓN */
+
 supabase.auth.onAuthStateChange((event, session) => {
-  if (event === 'SIGNED_OUT') {
-    stopRealtime();
-
-    currentUser = null;
-    workspaceId = null;
-    tasks = [];
-    projects = [];
-    areas = [];
-    contexts = [];
-
+  if (event === 'PASSWORD_RECOVERY') {
+    currentUser = session?.user || null;
+    $('login').classList.add('hidden');
     $('application').classList.add('hidden');
+    $('passwordRecovery').classList.remove('hidden');
+    $('recoveryMessage').textContent = 'Enlace de recuperación validado. Introduce tu nueva contraseña.';
+  }
+  if (event === 'SIGNED_OUT') {
+    stopRealtime(); currentUser = null; workspaceId = null;
+    tasks = []; projects = []; areas = []; contexts = [];
+    $('application').classList.add('hidden');
+    $('passwordRecovery').classList.add('hidden');
     $('login').classList.remove('hidden');
   }
 });
+
+const { data: sessionData } = await supabase.auth.getSession();
+if (sessionData.session) {
+  const isRecovery = new URLSearchParams(window.location.hash.replace(/^#/, '')).get('type') === 'recovery';
+  if (isRecovery) {
+    currentUser = sessionData.session.user;
+    $('login').classList.add('hidden'); $('passwordRecovery').classList.remove('hidden');
+    $('recoveryMessage').textContent = 'Introduce tu nueva contraseña.';
+  } else {
+    await startApp(sessionData.session.user);
+    updateBackupStatus();
+  }
+}
 </script>
 </body>
 </html>
