@@ -93,6 +93,18 @@ h3{font-size:15px;color:#526b99}
 
 
 
+/* Búsqueda global y filtros múltiples */
+.global-search{position:relative;margin:12px 0 14px;padding:12px;border:1px solid #dfe7f4;border-radius:11px;background:#fbfcff}
+.global-search-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.global-search-head input{flex:1;min-width:220px}
+.global-search-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px}
+.global-search-filters select,.action-toolbar select[multiple]{min-height:88px;font-size:12px;padding:6px}
+.global-search-results{margin-top:10px;max-height:420px;overflow:auto}
+.global-search-result{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px;border-bottom:1px solid #e8edf5;background:#fff}
+.global-search-result strong{display:block;overflow-wrap:anywhere}
+.global-search-result small{display:block;color:#667085;margin-top:3px}
+.multi-filter-help{grid-column:1/-1;margin:0;color:#667085;font-size:11px}
+@media(max-width:650px){.action-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}.action-toolbar select[multiple]{min-height:76px}.global-search-result{align-items:flex-start;flex-direction:column}}
 /* Próximas acciones: filtros, agrupación temporal y controles rápidos */
 .action-toolbar{display:grid;grid-template-columns:repeat(5,minmax(125px,1fr));gap:8px;align-items:end;margin:14px 0 10px}
 .action-toolbar .field{min-width:0}
@@ -198,6 +210,25 @@ h3{font-size:15px;color:#526b99}
 </div>
 </section>
 
+<section class="global-search" aria-label="Búsqueda global de tareas">
+  <div class="global-search-head">
+    <input id="globalTaskSearch" type="search" placeholder="Buscar tareas por título o descripción…" autocomplete="off" aria-label="Buscar tareas">
+    <button type="button" id="clearGlobalSearch" class="secondary">Limpiar búsqueda</button>
+  </div>
+  <details id="globalSearchFilterDetails">
+    <summary class="small" style="cursor:pointer;margin-top:9px">Filtros avanzados de búsqueda</summary>
+    <div class="global-search-filters">
+      <div class="field"><label for="globalStatusFilter">Estados (varios)</label><select id="globalStatusFilter" multiple size="3"><option value="inbox">Bandeja</option><option value="active">Activas</option><option value="scheduled">Programadas</option><option value="waiting">En espera</option><option value="completed">Realizadas</option><option value="archived">Archivadas</option></select></div>
+      <div class="field"><label for="globalProjectFilter">Proyectos (varios)</label><select id="globalProjectFilter" multiple size="3"></select></div>
+      <div class="field"><label for="globalContextFilter">Contextos (varios)</label><select id="globalContextFilter" multiple size="3"></select></div>
+      <div class="field"><label for="globalDateFilter">Fechas (varias)</label><select id="globalDateFilter" multiple size="3"><option value="overdue">Vencidas</option><option value="today">Disponibles hoy</option><option value="future">Programadas más adelante</option><option value="waiting">En espera</option><option value="nodate">Sin fecha</option></select></div>
+      <p class="multi-filter-help">Puedes marcar varias opciones en cada lista. En ordenador, mantén Ctrl (o Cmd en Mac) al seleccionar; en móvil, toca las opciones que quieras incluir.</p>
+    </div>
+  </details>
+  <div id="globalSearchSummary" class="small" aria-live="polite"></div>
+  <div id="globalSearchResults" class="global-search-results"></div>
+</section>
+
 <div class="nav">
 <button data-view="inbox" class="active">Bandeja</button>
 <button data-view="actions">Próximas acciones</button>
@@ -223,12 +254,12 @@ h3{font-size:15px;color:#526b99}
 
 <section id="view-actions" class="hidden">
 <h2>Próximas acciones</h2>
-<p class="small">Acciones disponibles, fechas próximas y seguimientos pendientes. Puedes combinar filtros y actuar directamente desde cada tarea.</p>
+<p class="small">Acciones disponibles, fechas próximas y seguimientos pendientes. Puedes combinar varios valores de cada filtro. En ordenador, mantén Ctrl (o Cmd en Mac) al seleccionar más de una opción.</p>
 <div class="action-toolbar">
-  <div class="field"><label for="actionContextFilter">Contexto</label><select id="actionContextFilter"><option value="">Todos los contextos</option></select></div>
-  <div class="field"><label for="actionProjectFilter">Proyecto</label><select id="actionProjectFilter"><option value="">Todos los proyectos</option></select></div>
-  <div class="field"><label for="actionStatusFilter">Estado</label><select id="actionStatusFilter"><option value="">Todos los estados</option><option value="active">Activas</option><option value="scheduled">Programadas</option><option value="waiting">En espera</option></select></div>
-  <div class="field"><label for="actionDateFilter">Fecha</label><select id="actionDateFilter"><option value="">Todas las fechas</option><option value="overdue">Vencidas</option><option value="today">Disponibles hoy</option><option value="future">Programadas más adelante</option><option value="nodate">Sin fecha</option><option value="waiting">En espera</option></select></div>
+  <div class="field"><label for="actionContextFilter">Contexto (varios)</label><select id="actionContextFilter" multiple size="3"></select></div>
+  <div class="field"><label for="actionProjectFilter">Proyecto (varios)</label><select id="actionProjectFilter" multiple size="3"></select></div>
+  <div class="field"><label for="actionStatusFilter">Estado (varios)</label><select id="actionStatusFilter" multiple size="3"><option value="active">Activas</option><option value="scheduled">Programadas</option><option value="waiting">En espera</option></select></div>
+  <div class="field"><label for="actionDateFilter">Fecha (varias)</label><select id="actionDateFilter" multiple size="3"><option value="overdue">Vencidas</option><option value="today">Disponibles hoy</option><option value="future">Programadas más adelante</option><option value="nodate">Sin fecha</option><option value="waiting">En espera</option></select></div>
   <div class="field"><label for="actionSort">Ordenar por</label><select id="actionSort"><option value="date">Fecha</option><option value="context">Contexto / prioridad</option><option value="project">Proyecto</option><option value="urgency">Urgencia de fecha límite</option></select></div>
   <button type="button" id="clearActionFilters" class="secondary action-clear">Limpiar filtros</button>
 </div>
@@ -385,7 +416,9 @@ const WEEKLY_PHASES = [
 
 let agendaMode = 'week';
 let agendaDate = new Date();
-let actionFilters = {context:'',project:'',status:'',date:'',sort:'date'};
+let actionFilters = {context:[],project:[],status:[],date:[],sort:'date'};
+let globalSearchFilters = {status:[],project:[],context:[],date:[]};
+let globalSearchTimer = null;
 
 
 function errorMessage(error) {
@@ -745,6 +778,8 @@ $('weeklyNotes').addEventListener('input',()=>scheduleWeeklySave(weeklyPhaseData
 $('finishWeekly').addEventListener('click',()=>saveWeeklyChanges(weeklyPhaseData(),true));
 
 function renderAll() {
+  populateGlobalSearchFilters();
+  renderGlobalTaskSearch();
   renderTasks('inboxTasks', tasks.filter(t =>
     t.status === 'inbox'
   ));
@@ -926,19 +961,26 @@ function actionDateCategory(task) {
   return 'today';
 }
 
+function selectedValues(select) { return [...select.selectedOptions].map(option=>option.value); }
+function setSelectedValues(select, values) { [...select.options].forEach(option=>option.selected=values.includes(option.value)); }
+function populateMultiFilter(select, items, selected, allLabel) {
+  const valid=selected.filter(id=>items.some(item=>item.id===id));
+  select.innerHTML=items.map(item=>`<option value="${escapeText(item.id)}">${escapeText(item.name)}</option>`).join('');
+  setSelectedValues(select,valid);
+  return valid;
+}
 function populateActionFilters() {
-  const contextSelect=$('actionContextFilter'), projectSelect=$('actionProjectFilter');
-  if (!contextSelect || !projectSelect) return;
-  const oldContext=actionFilters.context, oldProject=actionFilters.project;
-  contextSelect.innerHTML='<option value="">Todos los contextos</option>'+contexts.map(c=>`<option value="${escapeText(c.id)}">${escapeText(c.name)}</option>`).join('');
-  projectSelect.innerHTML='<option value="">Todos los proyectos</option>'+projects.map(p=>`<option value="${escapeText(p.id)}">${escapeText(p.name)}</option>`).join('');
-  actionFilters.context=contexts.some(c=>c.id===oldContext)?oldContext:'';
-  actionFilters.project=projects.some(p=>p.id===oldProject)?oldProject:'';
-  contextSelect.value=actionFilters.context;
-  projectSelect.value=actionFilters.project;
-  $('actionStatusFilter').value=actionFilters.status;
-  $('actionDateFilter').value=actionFilters.date;
+  actionFilters.context=populateMultiFilter($('actionContextFilter'),contexts,actionFilters.context);
+  actionFilters.project=populateMultiFilter($('actionProjectFilter'),projects,actionFilters.project);
+  setSelectedValues($('actionStatusFilter'),actionFilters.status);
+  setSelectedValues($('actionDateFilter'),actionFilters.date);
   $('actionSort').value=actionFilters.sort;
+}
+function populateGlobalSearchFilters() {
+  globalSearchFilters.project=populateMultiFilter($('globalProjectFilter'),projects,globalSearchFilters.project);
+  globalSearchFilters.context=populateMultiFilter($('globalContextFilter'),contexts,globalSearchFilters.context);
+  setSelectedValues($('globalStatusFilter'),globalSearchFilters.status);
+  setSelectedValues($('globalDateFilter'),globalSearchFilters.date);
 }
 
 function sortActionTasks(items) {
@@ -1013,10 +1055,10 @@ function renderActionTasks() {
   const root=$('actionTasks');if(!root)return;
   populateActionFilters();
   let items=tasks.filter(t=>t.kind==='action' && ['active','scheduled','waiting'].includes(t.status));
-  if(actionFilters.context)items=items.filter(t=>t.context_id===actionFilters.context);
-  if(actionFilters.project)items=items.filter(t=>t.project_id===actionFilters.project);
-  if(actionFilters.status)items=items.filter(t=>t.status===actionFilters.status);
-  if(actionFilters.date)items=items.filter(t=>actionDateCategory(t)===actionFilters.date);
+  if(actionFilters.context.length)items=items.filter(t=>actionFilters.context.includes(t.context_id));
+  if(actionFilters.project.length)items=items.filter(t=>actionFilters.project.includes(t.project_id));
+  if(actionFilters.status.length)items=items.filter(t=>actionFilters.status.includes(t.status));
+  if(actionFilters.date.length)items=items.filter(t=>actionFilters.date.includes(actionDateCategory(t)));
   items=sortActionTasks(items);
   const total=tasks.filter(t=>t.kind==='action' && ['active','scheduled','waiting'].includes(t.status)).length;
   $('actionSummary').textContent=`Mostrando ${items.length} de ${total} próximas acciones. Los filtros se pueden combinar.`;
@@ -1754,18 +1796,53 @@ $('generateTasksPdf').addEventListener('click',generateTasksPdf);
 
 /* FILTROS DE PRÓXIMAS ACCIONES */
 [
-  ['actionContextFilter','context'],
-  ['actionProjectFilter','project'],
-  ['actionStatusFilter','status'],
-  ['actionDateFilter','date'],
-  ['actionSort','sort']
-].forEach(([id,key])=>{
-  $(id).addEventListener('change',e=>{actionFilters[key]=e.target.value;renderActionTasks();});
-});
+  ['actionContextFilter','context'],['actionProjectFilter','project'],
+  ['actionStatusFilter','status'],['actionDateFilter','date']
+].forEach(([id,key])=>$(id).addEventListener('change',e=>{actionFilters[key]=selectedValues(e.target);renderActionTasks();}));
+$('actionSort').addEventListener('change',e=>{actionFilters.sort=e.target.value;renderActionTasks();});
 $('clearActionFilters').addEventListener('click',()=>{
-  actionFilters={context:'',project:'',status:'',date:'',sort:'date'};
+  actionFilters={context:[],project:[],status:[],date:[],sort:'date'};
   populateActionFilters();renderActionTasks();
 });
+
+/* BÚSQUEDA GLOBAL DE TAREAS */
+function renderGlobalTaskSearch() {
+  const query=$('globalTaskSearch').value.trim().toLocaleLowerCase('es');
+  const hasFilters=Object.values(globalSearchFilters).some(values=>values.length);
+  const root=$('globalSearchResults'),summary=$('globalSearchSummary');
+  if(!query && !hasFilters){root.innerHTML='';summary.textContent='';return;}
+  let matches=tasks.filter(task=>{
+    const haystack=[task.title,task.notes,task.waiting_for].filter(Boolean).join(' ').toLocaleLowerCase('es');
+    if(query && !haystack.includes(query))return false;
+    if(globalSearchFilters.status.length && !globalSearchFilters.status.includes(task.status))return false;
+    if(globalSearchFilters.project.length && !globalSearchFilters.project.includes(task.project_id))return false;
+    if(globalSearchFilters.context.length && !globalSearchFilters.context.includes(task.context_id))return false;
+    if(globalSearchFilters.date.length && !globalSearchFilters.date.includes(actionDateCategory(task)))return false;
+    return true;
+  });
+  matches.sort((a,b)=>(a.title||'').localeCompare(b.title||'','es'));
+  summary.textContent=`${matches.length} tarea${matches.length===1?'':'s'} encontrada${matches.length===1?'':'s'}.`;
+  root.innerHTML='';
+  if(!matches.length){const empty=document.createElement('p');empty.className='small';empty.textContent='No hay tareas que coincidan con la búsqueda y los filtros.';root.append(empty);return;}
+  matches.slice(0,100).forEach(task=>{
+    const row=document.createElement('div');row.className='global-search-result';
+    const info=document.createElement('div');const title=document.createElement('strong');title.textContent=task.title||'Sin título';
+    const project=projects.find(p=>p.id===task.project_id)?.name||'Sin proyecto';
+    const context=contexts.find(c=>c.id===task.context_id)?.name||'Sin contexto';
+    const status={inbox:'Bandeja',active:'Activa',scheduled:'Programada',waiting:'En espera',completed:'Realizada',archived:'Archivada'}[task.status]||task.status;
+    const meta=document.createElement('small');meta.textContent=`${status} · ${project} · ${context}`;info.append(title,meta);
+    const open=document.createElement('button');open.type='button';open.textContent='Abrir tarea';open.addEventListener('click',()=>openTaskDetails(task.id));
+    row.append(info,open);root.append(row);
+  });
+  if(matches.length>100){const note=document.createElement('p');note.className='small';note.textContent='Se muestran las primeras 100 coincidencias. Añade algún filtro para acotar la búsqueda.';root.append(note);}
+}
+function scheduleGlobalSearch(){clearTimeout(globalSearchTimer);globalSearchTimer=setTimeout(renderGlobalTaskSearch,120);}
+$('globalTaskSearch').addEventListener('input',scheduleGlobalSearch);
+$('clearGlobalSearch').addEventListener('click',()=>{
+  $('globalTaskSearch').value='';globalSearchFilters={status:[],project:[],context:[],date:[]};
+  populateGlobalSearchFilters();renderGlobalTaskSearch();
+});
+[['globalStatusFilter','status'],['globalProjectFilter','project'],['globalContextFilter','context'],['globalDateFilter','date']].forEach(([id,key])=>$(id).addEventListener('change',e=>{globalSearchFilters[key]=selectedValues(e.target);renderGlobalTaskSearch();}));
 
 /* CONTROLES DE AGENDA */
 
