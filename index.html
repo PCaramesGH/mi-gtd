@@ -704,8 +704,8 @@ function getWeeklyData() {
   const staleWaiting = waiting.filter(t => t.updated_at && (Date.now()-new Date(t.updated_at).getTime())>14*86400000);
   const actionable = open.filter(t => t.kind === 'action' && ['active','scheduled','waiting'].includes(t.status));
   const overdue = open.filter(t => {const d=parseLocalDate(t.due_at);return d && d<today;});
-  const inSeven = open.filter(t => [t.available_from,t.due_at].some(v=>{const d=parseLocalDate(v);return d && d>=today && d<horizon;}));
-  const later = open.filter(t => [t.available_from,t.due_at].some(v=>{const d=parseLocalDate(v);return d && d>=horizon;}));
+  const inSeven = open.filter(t => [t.scheduled_at,t.available_from,t.due_at].some(v=>{const d=parseLocalDate(v);return d && d>=today && d<horizon;}));
+  const later = open.filter(t => [t.scheduled_at,t.available_from,t.due_at].some(v=>{const d=parseLocalDate(v);return d && d>=horizon;}));
   const oldSomeday = someday.filter(t => t.created_at && (Date.now()-new Date(t.created_at).getTime())>90*86400000);
   const projectInfo = weeklyProjectDiagnostics();
   return {today, inbox, someday, waiting, staleWaiting, actionable, overdue, inSeven, later, oldSomeday, projectInfo, open};
@@ -1025,7 +1025,7 @@ function generateTasksPdf() {
   if(contextIds.length)items=items.filter(t=>contextIds.includes(t.context_id));
   if(dateCategories.length)items=items.filter(t=>dateCategories.includes(actionDateCategory(t)));
   if(from || to){items=items.filter(t=>{
-    const dates=[t.available_from,t.due_at].filter(Boolean).map(v=>String(v).slice(0,10));
+    const dates=[t.scheduled_at,t.available_from,t.due_at].filter(Boolean).map(v=>String(v).slice(0,10));
     if(!dates.length)return false;
     return dates.some(d=>(!from||d>=from)&&(!to||d<=to));
   });}
@@ -1037,12 +1037,13 @@ function generateTasksPdf() {
   const dateCategory=t=>{
     if(t.status==='waiting')return 'En espera';
     const due=t.due_at?String(t.due_at).slice(0,10):'';
-    const available=t.available_from?String(t.available_from).slice(0,10):'';
+    const available=(t.available_from||t.scheduled_at)?String(t.available_from||t.scheduled_at).slice(0,10):'';
     if(due && due<today && t.status!=='completed' && t.status!=='archived')return 'Vencidas';
     if(available && available>today)return 'Próximas';
     if(available || due)return 'Disponibles hoy / con fecha';
     return 'Sin fecha';
   };
+  const pdfDateTime=value=>value?new Date(value).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'}):'—';
   const groups=[];
   if(mode==='date'){
     ['Vencidas','Disponibles hoy / con fecha','Próximas','En espera','Sin fecha'].forEach(label=>{
@@ -1062,12 +1063,12 @@ function generateTasksPdf() {
 
   const modeName={date:'Por fecha',project:'Por proyecto',context:'Por contexto',custom:'Lista personalizada'}[mode];
   const generated=new Date().toLocaleString('es-ES',{dateStyle:'long',timeStyle:'short'});
-  const rows=groups.map(group=>`<section class="group"><h2>${escapeText(group.title)} <small>(${group.items.length})</small></h2><table><thead><tr><th class="check"></th><th>Tarea</th><th>Proyecto</th><th>Contexto</th><th>Disponible</th><th>Fecha límite</th><th>Estado</th></tr></thead><tbody>${group.items.sort((a,b)=>(a.due_at||'9999').localeCompare(b.due_at||'9999')||(a.title||'').localeCompare(b.title||'','es')).map(t=>`<tr><td class="check">□</td><td><strong>${escapeText(t.title||'Sin título')}</strong>${t.notes?`<div class="notes">${escapeText(t.notes)}</div>`:''}${t.waiting_for?`<div class="notes">Esperando a: ${escapeText(t.waiting_for)}</div>`:''}</td><td>${escapeText(projectName(t))}</td><td>${escapeText(contextName(t))}</td><td>${pdfDate(t.available_from)}</td><td>${pdfDate(t.due_at)}</td><td>${statusName[t.status]||escapeText(t.status||'—')}</td></tr>`).join('')}</tbody></table></section>`).join('');
+  const rows=groups.map(group=>`<section class="group"><h2>${escapeText(group.title)} <small>(${group.items.length})</small></h2><table><thead><tr><th class="check"></th><th>Tarea</th><th>Proyecto</th><th>Contexto</th><th>Disponible</th><th>Ejecución prevista</th><th>Fecha límite</th><th>Estado</th></tr></thead><tbody>${group.items.sort((a,b)=>(a.due_at||'9999').localeCompare(b.due_at||'9999')||(a.title||'').localeCompare(b.title||'','es')).map(t=>`<tr><td class="check">□</td><td><strong>${escapeText(t.title||'Sin título')}</strong>${t.notes?`<div class="notes">${escapeText(t.notes)}</div>`:''}${t.waiting_for?`<div class="notes">Esperando a: ${escapeText(t.waiting_for)}</div>`:''}</td><td>${escapeText(projectName(t))}</td><td>${escapeText(contextName(t))}</td><td>${pdfDate(t.available_from)}</td><td>${pdfDateTime(t.scheduled_at)}</td><td>${pdfDate(t.due_at)}</td><td>${statusName[t.status]||escapeText(t.status||'—')}</td></tr>`).join('')}</tbody></table></section>`).join('');
   const printWindow=window.open('','_blank');
   if(!printWindow){$('pdfExportMessage').textContent='El navegador ha bloqueado la ventana. Permite las ventanas emergentes para esta página y vuelve a intentarlo.';return;}
   printWindow.document.open();
   printWindow.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Mi GTD - ${escapeText(modeName)}</title><style>
-    @page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#202b42;font-size:10px;margin:0}header{border-bottom:2px solid #3157d5;padding-bottom:8px;margin-bottom:14px}h1{font-size:20px;margin:0 0 4px;color:#294575}header p{margin:0;color:#667085;font-size:10px}.meta{margin-top:6px;color:#667085;font-size:9px}.group{margin:0 0 17px;break-inside:auto}.group h2{font-size:13px;color:#294575;background:#edf3ff;padding:7px;margin:0 0 5px;break-after:avoid}.group h2 small{font-size:10px;color:#667085;font-weight:normal}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #dce3ed;padding:5px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#f3f5f9;font-size:9px}td{font-size:9px}th:nth-child(2){width:29%}th:nth-child(3),th:nth-child(4){width:13%}th:nth-child(5),th:nth-child(6){width:10%}th:nth-child(7){width:10%}.check{width:22px;text-align:center;font-size:15px}.notes{color:#667085;font-size:8px;margin-top:3px;white-space:pre-wrap}tr{break-inside:avoid}footer{margin-top:12px;border-top:1px solid #dce3ed;padding-top:6px;color:#667085;font-size:8px}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+    @page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#202b42;font-size:10px;margin:0}header{border-bottom:2px solid #3157d5;padding-bottom:8px;margin-bottom:14px}h1{font-size:20px;margin:0 0 4px;color:#294575}header p{margin:0;color:#667085;font-size:10px}.meta{margin-top:6px;color:#667085;font-size:9px}.group{margin:0 0 17px;break-inside:auto}.group h2{font-size:13px;color:#294575;background:#edf3ff;padding:7px;margin:0 0 5px;break-after:avoid}.group h2 small{font-size:10px;color:#667085;font-weight:normal}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #dce3ed;padding:5px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#f3f5f9;font-size:9px}td{font-size:9px}th:nth-child(2){width:29%}th:nth-child(3),th:nth-child(4){width:13%}th:nth-child(5),th:nth-child(6),th:nth-child(7){width:10%}th:nth-child(8){width:9%}.check{width:22px;text-align:center;font-size:15px}.notes{color:#667085;font-size:8px;margin-top:3px;white-space:pre-wrap}tr{break-inside:avoid}footer{margin-top:12px;border-top:1px solid #dce3ed;padding-top:6px;color:#667085;font-size:8px}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
     </style></head><body><header><h1>Mi GTD · Tareas</h1><p>Organización: ${escapeText(modeName)}</p><div class="meta">Generado el ${escapeText(generated)} · ${items.length} tareas</div></header>${rows}<footer>Documento generado desde Mi GTD.</footer><script>window.addEventListener('load',()=>setTimeout(()=>window.print(),300));<\/script></body></html>`);
   printWindow.document.close();
   $('pdfExportMessage').textContent=`Documento preparado: ${items.length} tareas.`;
