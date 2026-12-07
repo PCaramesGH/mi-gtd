@@ -71,7 +71,6 @@ form input{flex:1}
  .nav button{background:#f0f3f8;color:#475467;border:1px solid #dce3ed;padding:8px 11px}
 .nav button[data-view="inbox"]:not(.active){background:#eaf1ff;color:#3157a4;border-color:#d6e3ff}
 .nav button[data-view="actions"]:not(.active){background:#e7f6f3;color:#087e70;border-color:#ccebe5}
-.nav button[data-view="agenda"]:not(.active){background:#f2edff;color:#6941a5;border-color:#e4d9ff}
 .nav button[data-view="history"]:not(.active){background:#eef1f5;color:#526071;border-color:#dce2e9}
 .nav button[data-view="projects"]:not(.active){background:#edf0ff;color:#414fa3;border-color:#dce1ff}
 .nav button[data-view="areas"]:not(.active){background:#edf7e9;color:#477b35;border-color:#d9ebd1}
@@ -191,7 +190,7 @@ h3{font-size:15px;color:#526b99}
 .action-view-toolbar label{font-weight:650}
 .action-view-toolbar select{width:auto;min-width:145px}
 #actionCalendar{margin-top:12px}
-.calendar-unscheduled{border:1px dashed #cbd5e1;border-radius:9px;padding:10px;margin:10px 0;background:#fbfcff}.calendar-unscheduled-list{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}.calendar-unscheduled-item{background:#eef2f7;color:#344563;border:1px solid #d5dce7;padding:6px 9px;border-radius:7px;font-size:11px;cursor:grab}.calendar-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:10px 0}
+.calendar-overdue{border:1px solid #f2d2c2;border-radius:9px;padding:10px;margin:10px 0;background:#fffaf7}.calendar-overdue-list{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}.calendar-overdue-item{background:#fff0e8;color:#a54708;border:1px solid #f2d2c2;padding:6px 9px;border-radius:7px;font-size:11px}.calendar-unscheduled{border:1px dashed #cbd5e1;border-radius:9px;padding:10px;margin:10px 0;background:#fbfcff}.calendar-unscheduled-list{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}.calendar-unscheduled-item{background:#eef2f7;color:#344563;border:1px solid #d5dce7;padding:6px 9px;border-radius:7px;font-size:11px;cursor:grab}.calendar-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:10px 0}
 .calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
 .calendar-day{min-height:112px;padding:7px;border:1px solid #e1e8f2;border-radius:8px;background:#fff;min-width:0}
 .calendar-day.is-today{border:2px solid #3157d5;background:#f7f9ff}
@@ -336,7 +335,7 @@ h3{font-size:15px;color:#526b99}
 </div>
 <div id="actionCalendar" class="hidden">
   <div class="calendar-head"><div class="agenda-controls" style="margin:0"><button id="agendaPrev" class="secondary" type="button" aria-label="Periodo anterior">‹</button><button id="agendaToday" type="button">Hoy</button><button id="agendaNext" class="secondary" type="button" aria-label="Periodo siguiente">›</button></div><strong id="agendaLabel"></strong></div>
-  <div id="calendarUnscheduled"></div><div id="agendaCalendarGrid"></div>
+  <div id="calendarOverdue"></div><div id="calendarUnscheduled"></div><div id="agendaCalendarGrid"></div>
   <p class="small">Azul: fecha prevista de ejecución. Naranja: fecha límite. Puedes arrastrar las tareas para reprogramar su ejecución.</p>
 </div>
 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0">
@@ -515,7 +514,6 @@ const WEEKLY_PHASES = [
   {id:'creative',title:'7. Ser creativo',description:'Piensa en nuevas posibilidades, mejoras, objetivos e ideas que quieras capturar.'}
 ];
 
-let agendaMode = 'week';
 let agendaDate = new Date();
 let actionViewMode = ['list','day','week','month'].includes(localStorage.getItem('miGtdActionViewMode')) ? localStorage.getItem('miGtdActionViewMode') : 'list';
 let actionFilters = {context:[],project:[],status:[],date:[],sort:'date'};
@@ -795,7 +793,7 @@ function renderWeeklyReport() {
   root.classList.remove('hidden');root.innerHTML='<strong>Revisión finalizada</strong><p class="weekly-hint">Resumen del estado del sistema en el momento de cerrar esta revisión.</p>';
   if(!d){const p=document.createElement('p');p.className='small';p.textContent='Esta revisión se completó antes de activar el informe con indicadores históricos.';root.append(p);return;}
   const grid=document.createElement('div');grid.className='weekly-metrics';
-  [['Bandeja',d.inbox],['Vencidas',d.overdue],['Proyectos activos',d.activeProjects],['Sin próxima acción',d.projectsWithoutNext],['En espera',d.waiting],['Algún día / Tal vez',d.someday]].forEach(([label,value])=>{const box=document.createElement('div');box.className='weekly-metric';const n=document.createElement('strong');n.textContent=Number(value)||0;const l=document.createElement('span');l.textContent=label;box.append(n,l);grid.append(box);});
+  [['Bandeja',d.inbox],['Vencidas',d.overdue],['En espera >14 días',d.staleWaiting],['Proyectos activos',d.activeProjects],['Sin próxima acción',d.projectsWithoutNext],['En espera',d.waiting],['Algún día / Tal vez',d.someday]].forEach(([label,value])=>{const box=document.createElement('div');box.className='weekly-metric';const n=document.createElement('strong');n.textContent=Number(value)||0;const l=document.createElement('span');l.textContent=label;box.append(n,l);grid.append(box);});
   root.append(grid);
 }
 
@@ -855,7 +853,7 @@ async function saveWeeklyChanges(data=weeklyPhaseData(), completed=false) {
   weeklySaving=true; $('weeklySaveStatus').textContent='Guardando…';
   const weekStart=dateOnlyLocal(mondayOf(new Date()));
   const snapshot=getWeeklyData();
-  const phasesPayload={...data,...(completed?{_summary:{inbox:snapshot.inbox.length,overdue:snapshot.overdue.length,activeProjects:snapshot.projectInfo.active.length,projectsWithoutNext:snapshot.projectInfo.withoutNext.length,waiting:snapshot.waiting.length,someday:snapshot.someday.length,captured_at:new Date().toISOString()}}:(weeklyReview?.phases?._summary?{_summary:weeklyReview.phases._summary}:{}))};
+  const phasesPayload={...data,...(completed?{_summary:{inbox:snapshot.inbox.length,overdue:snapshot.overdue.length,activeProjects:snapshot.projectInfo.active.length,projectsWithoutNext:snapshot.projectInfo.withoutNext.length,waiting:snapshot.waiting.length,staleWaiting:snapshot.staleWaiting.length,someday:snapshot.someday.length,captured_at:new Date().toISOString()}}:(weeklyReview?.phases?._summary?{_summary:weeklyReview.phases._summary}:{}))};
   const payload={workspace_id:workspaceId,user_id:currentUser.id,week_start:weekStart,notes:$('weeklyNotes').value,phases:phasesPayload,completed_at:completed?new Date().toISOString():(WEEKLY_PHASES.every(p=>data[p.id]?.done)?(weeklyReview?.completed_at || null):null)};
   try {
     let result;
@@ -875,8 +873,8 @@ async function loadWeeklyHistory() {
   if(error){root.textContent='No se pudo cargar el historial.';return;}
   if(!data?.length){root.innerHTML='<p class="small">Todavía no hay revisiones anteriores.</p>';return;}
   const snapshots=data.filter(r=>r.completed_at && r.phases?._summary).slice(0,2);
-  if(snapshots.length===2){const a=snapshots[0].phases._summary,b=snapshots[1].phases._summary;const delta=(key)=>Number(a[key]||0)-Number(b[key]||0);const compare=document.createElement('div');compare.className='weekly-issue';const heading=document.createElement('strong');heading.textContent='Comparativa con la revisión anterior';const detail=document.createElement('span');detail.textContent='Bandeja: '+(delta('inbox')>0?'+':'')+delta('inbox')+' · Vencidas: '+(delta('overdue')>0?'+':'')+delta('overdue')+' · Proyectos sin próxima acción: '+(delta('projectsWithoutNext')>0?'+':'')+delta('projectsWithoutNext')+' · En espera: '+(delta('waiting')>0?'+':'')+delta('waiting');compare.append(heading,detail);root.append(compare);}
-  data.forEach(row=>{const div=document.createElement('div');div.className='item weekly-history-row';const label=document.createElement('span');label.textContent='Semana del '+new Date(row.week_start+'T12:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'});const status=document.createElement('span');status.className='small';const done=WEEKLY_PHASES.filter(p=>row.phases?.[p.id]?.done).length;status.textContent=(row.completed_at?'Completada':'En curso')+' · '+done+'/7 fases';div.append(label,status);if(row.phases?._summary){const summary=document.createElement('small');summary.className='small';summary.textContent='Bandeja: '+row.phases._summary.inbox+' · Vencidas: '+row.phases._summary.overdue+' · Proyectos sin próxima acción: '+row.phases._summary.projectsWithoutNext;div.append(summary);}root.append(div);});
+  if(snapshots.length===2){const a=snapshots[0].phases._summary,b=snapshots[1].phases._summary;const delta=(key)=>Number(a[key]||0)-Number(b[key]||0);const compare=document.createElement('div');compare.className='weekly-issue';const heading=document.createElement('strong');heading.textContent='Comparativa con la revisión anterior';const detail=document.createElement('span');detail.textContent='Bandeja: '+(delta('inbox')>0?'+':'')+delta('inbox')+' · Vencidas: '+(delta('overdue')>0?'+':'')+delta('overdue')+' · Proyectos sin próxima acción: '+(delta('projectsWithoutNext')>0?'+':'')+delta('projectsWithoutNext')+' · En espera: '+(delta('waiting')>0?'+':'')+delta('waiting')+' · En espera >14 días: '+(delta('staleWaiting')>0?'+':'')+delta('staleWaiting');compare.append(heading,detail);root.append(compare);}
+  data.forEach(row=>{const div=document.createElement('div');div.className='item weekly-history-row';const label=document.createElement('span');label.textContent='Semana del '+new Date(row.week_start+'T12:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'});const status=document.createElement('span');status.className='small';const done=WEEKLY_PHASES.filter(p=>row.phases?.[p.id]?.done).length;status.textContent=(row.completed_at?'Completada':'En curso')+' · '+done+'/7 fases';div.append(label,status);if(row.phases?._summary){const summary=document.createElement('small');summary.className='small';summary.textContent='Bandeja: '+row.phases._summary.inbox+' · Vencidas: '+row.phases._summary.overdue+' · En espera >14 días: '+(row.phases._summary.staleWaiting||0)+' · Proyectos sin próxima acción: '+row.phases._summary.projectsWithoutNext;div.append(summary);}root.append(div);});
 }
 $('weeklyNotes').addEventListener('input',()=>scheduleWeeklySave(weeklyPhaseData()));
 $('finishWeekly').addEventListener('click',()=>saveWeeklyChanges(weeklyPhaseData(),true));
@@ -1180,13 +1178,13 @@ function renderActionTasks() {
   const root=$('actionTasks');if(!root)return;
   populateActionFilters();
   if($('actionViewMode')){ $('actionViewMode').value=actionViewMode; $('actionTasks').classList.toggle('hidden',actionViewMode!=='list'); $('actionSummary').classList.toggle('hidden',actionViewMode!=='list'); $('actionCalendar').classList.toggle('hidden',actionViewMode==='list'); }
-  let items=tasks.filter(t=>t.kind==='action' && ['active','scheduled','waiting'].includes(t.status));
+  let items=tasks.filter(t=>(t.kind==='action' || t.kind==='waiting_for') && ['active','scheduled','waiting'].includes(t.status));
   if(actionFilters.context.length)items=items.filter(t=>actionFilters.context.includes(t.context_id));
   if(actionFilters.project.length)items=items.filter(t=>actionFilters.project.includes(t.project_id));
   if(actionFilters.status.length)items=items.filter(t=>actionFilters.status.includes(t.status));
   if(actionFilters.date.length)items=items.filter(t=>actionFilters.date.includes(actionDateCategory(t)));
   items=sortActionTasks(items);
-  const total=tasks.filter(t=>t.kind==='action' && ['active','scheduled','waiting'].includes(t.status)).length;
+  const total=tasks.filter(t=>(t.kind==='action' || t.kind==='waiting_for') && ['active','scheduled','waiting'].includes(t.status)).length;
   $('actionSummary').textContent=`Mostrando ${items.length} de ${total} próximas acciones. Los filtros se pueden combinar.`;
   root.innerHTML='';
   if(!items.length){const empty=document.createElement('div');empty.className='action-empty';empty.textContent=total?'No hay acciones que coincidan con los filtros seleccionados.':'No tienes próximas acciones pendientes.';root.append(empty);return;}
@@ -1239,9 +1237,10 @@ async function nextRecurrenceDate(task, completedAt) {
     const weekdays = Array.isArray(task.recurrence_weekdays) && task.recurrence_weekdays.length
       ? task.recurrence_weekdays : [(anchor.getDay()+6)%7];
     const weekStart = mondayOf(anchor);
-    for (let offset=1; offset<=interval*7*3+14; offset++) {
+    const maxDays=Math.max(interval*7+14,Math.ceil((completed-anchor)/86400000)+interval*7+14);
+    for (let offset=1; offset<=maxDays; offset++) {
       const candidate = new Date(startOfDay(anchor)); candidate.setDate(candidate.getDate()+offset);
-      const weekIndex = Math.floor((mondayOf(candidate)-weekStart)/(7*86400000));
+      const weekIndex = Math.round((mondayOf(candidate)-weekStart)/(7*86400000));
       if (weekIndex % interval === 0 && weekdays.includes((candidate.getDay()+6)%7) && candidate > completed) {
         next.setFullYear(candidate.getFullYear(),candidate.getMonth(),candidate.getDate()); break;
       }
@@ -1336,15 +1335,17 @@ async function moveTaskToCalendarDate(taskId, dateString) {
 function renderAgenda() {
   const root=$('agendaCalendarGrid'); if(!root)return;
   root.innerHTML='';
+  const overdueRoot=$('calendarOverdue');
+  if(overdueRoot){overdueRoot.innerHTML='';const overdue=active.filter(t=>t.due_at&&parseLocalDate(t.due_at)<startOfDay(new Date()));if(overdue.length){const panel=document.createElement('div');panel.className='calendar-overdue';const heading=document.createElement('strong');heading.textContent='Vencidas · '+overdue.length;panel.append(heading);const list=document.createElement('div');list.className='calendar-overdue-list';overdue.forEach(task=>{const btn=document.createElement('button');btn.type='button';btn.className='calendar-overdue-item';btn.textContent=task.title||'Sin título';btn.addEventListener('dblclick',()=>openTaskDetails(task.id));list.append(btn);});panel.append(list);overdueRoot.append(panel);}}
   const unscheduledRoot=$('calendarUnscheduled');
   if(unscheduledRoot){
     unscheduledRoot.innerHTML='';
-    const unplanned=tasks.filter(t=>t.kind==='action' && ['active','scheduled','waiting'].includes(t.status) && !t.scheduled_at);
+    const unplanned=tasks.filter(t=>(t.kind==='action' || t.kind==='waiting_for') && ['active','scheduled','waiting'].includes(t.status) && !t.scheduled_at);
     if(unplanned.length){
       const panel=document.createElement('div');panel.className='calendar-unscheduled';
       const heading=document.createElement('strong');heading.textContent='Acciones sin hora prevista · arrastra al calendario';panel.append(heading);
       const list=document.createElement('div');list.className='calendar-unscheduled-list';
-      unplanned.forEach(task=>{const chip=document.createElement('button');chip.type='button';chip.className='calendar-unscheduled-item';chip.textContent=task.title||'Sin título';chip.draggable=true;chip.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',task.id);e.dataTransfer.effectAllowed='move';});chip.addEventListener('dblclick',()=>openTaskDetails(task.id));chip.addEventListener('click',()=>openTaskDetails(task.id));list.append(chip);});
+      unplanned.forEach(task=>{const chip=document.createElement('button');chip.type='button';chip.className='calendar-unscheduled-item';chip.textContent=task.title||'Sin título';chip.draggable=true;chip.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',task.id);e.dataTransfer.effectAllowed='move';});chip.addEventListener('dblclick',()=>openTaskDetails(task.id));chip.addEventListener('keydown',e=>{if(e.key==='Enter')openTaskDetails(task.id);});list.append(chip);});
       panel.append(list);unscheduledRoot.append(panel);
     }
   }
@@ -1356,7 +1357,11 @@ function renderAgenda() {
   const days=[];for(let d=new Date(start);d<end;d.setDate(d.getDate()+1))days.push(new Date(d));
   const grid=document.createElement('div');grid.className=mode==='day'?'calendar-day-view':'calendar-grid';
   if(mode!=='day')['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].forEach(day=>{const label=document.createElement('div');label.className='calendar-weekday';label.textContent=day;grid.append(label);});
-  const active=tasks.filter(t=>!['completed','archived'].includes(t.status));
+  let active=tasks.filter(t=>(t.kind==='action' || t.kind==='waiting_for') && ['active','scheduled','waiting'].includes(t.status));
+  if(actionFilters.context.length)active=active.filter(t=>actionFilters.context.includes(t.context_id));
+  if(actionFilters.project.length)active=active.filter(t=>actionFilters.project.includes(t.project_id));
+  if(actionFilters.status.length)active=active.filter(t=>actionFilters.status.includes(t.status));
+  if(actionFilters.date.length)active=active.filter(t=>actionFilters.date.includes(actionDateCategory(t)));
   days.forEach(day=>{
     const key=localDateString(day),cell=document.createElement('div');cell.className='calendar-day';
     if(localDateString(day)===localDateString(new Date()))cell.classList.add('is-today');
@@ -1367,7 +1372,7 @@ function renderAgenda() {
     dayTasks.forEach(task=>{
       const isDue=task.due_at&&String(task.due_at).slice(0,10)===key&&(!task.scheduled_at||String(task.scheduled_at).slice(0,10)!==key);
       const event=document.createElement('button');event.type='button';event.className='calendar-event'+(isDue?' due-event':'');event.textContent=(task.scheduled_at?'◷ '+new Date(task.scheduled_at).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})+' ':'')+(isDue?'Límite: ':'')+(task.title||'Sin título');event.title=(task.scheduled_at?'Prevista: '+new Date(task.scheduled_at).toLocaleString('es-ES')+' · ':'')+(task.due_at?'Límite: '+String(task.due_at).slice(0,10):'');
-      event.draggable=task.kind==='action' && ['active','scheduled','waiting'].includes(task.status);event.addEventListener('dblclick',()=>openTaskDetails(task.id));event.addEventListener('click',()=>openTaskDetails(task.id));
+      event.draggable=(task.kind==='action' || task.kind==='waiting_for') && ['active','scheduled','waiting'].includes(task.status);event.addEventListener('dblclick',()=>openTaskDetails(task.id));event.addEventListener('keydown',e=>{if(e.key==='Enter')openTaskDetails(task.id);});
       if(event.draggable)event.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',task.id);e.dataTransfer.effectAllowed='move';});
       cell.append(event);
     });
