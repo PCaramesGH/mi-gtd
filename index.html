@@ -185,6 +185,35 @@ h3{font-size:15px;color:#526b99}
 @media(max-width:500px){.weekly-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.weekly-modal-panel{padding:14px}}
 
 
+
+/* Agenda integrada en Próximas acciones */
+.action-view-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0;padding:10px;border:1px solid #dfe7f4;border-radius:10px;background:#fbfcff}
+.action-view-toolbar label{font-weight:650}
+.action-view-toolbar select{width:auto;min-width:145px}
+#actionCalendar{margin-top:12px}
+.calendar-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:10px 0}
+.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.calendar-day{min-height:112px;padding:7px;border:1px solid #e1e8f2;border-radius:8px;background:#fff;min-width:0}
+.calendar-day.is-today{border:2px solid #3157d5;background:#f7f9ff}
+.calendar-day.is-outside{background:#f5f6f8;color:#98a2b3}
+.calendar-day.is-drop-target{outline:2px dashed #3157d5;outline-offset:1px;background:#edf3ff}
+.calendar-day-number{font-size:11px;font-weight:700;color:#667085;margin-bottom:5px}
+.calendar-event{display:block;width:100%;margin:3px 0;padding:5px 6px;border-radius:6px;background:#eaf1ff;color:#294575;text-align:left;font-size:11px;white-space:normal;overflow-wrap:anywhere;cursor:grab}
+.calendar-event.due-event{background:#fff0e8;color:#a54708;border-left:3px solid #e58a25}
+.calendar-event:active{cursor:grabbing}
+.calendar-weekday{font-size:11px;text-align:center;color:#667085;font-weight:700;padding:5px 0}
+.calendar-day-view{display:grid;grid-template-columns:1fr;gap:7px}
+.calendar-day-view .calendar-day{min-height:160px}
+.calendar-empty{font-size:11px;color:#98a2b3}
+.recurrence-panel{grid-column:1/-1;border:1px solid #dfe7f4;border-radius:9px;padding:12px;background:#fbfcff}
+.recurrence-panel .grid{margin-top:8px}
+.recurrence-weekdays{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.recurrence-weekdays label{display:flex;align-items:center;gap:4px;font-size:12px}
+.recurrence-weekdays input{width:auto}
+.inbox-process-controls{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+.inbox-process-controls button{font-size:11px;padding:6px 8px}
+@media(max-width:650px){.calendar-grid{gap:3px}.calendar-day{min-height:86px;padding:4px}.calendar-event{font-size:10px;padding:4px}.calendar-weekday{font-size:10px}}
+@media(max-width:430px){.calendar-grid{gap:2px}.calendar-day{min-height:68px;padding:3px}.calendar-event{font-size:9px;padding:3px 2px}.calendar-day-number{font-size:10px}}
 </style>
 </head>
 
@@ -270,7 +299,6 @@ h3{font-size:15px;color:#526b99}
 <div class="nav">
 <button data-view="inbox" class="active">Bandeja</button>
 <button data-view="actions">Próximas acciones</button>
-<button data-view="agenda">Agenda</button>
 <button data-view="history">Historial</button>
 <button data-view="projects">Proyectos</button>
 <button data-view="areas">Áreas</button>
@@ -301,6 +329,16 @@ h3{font-size:15px;color:#526b99}
   <div class="field"><label for="actionSort">Ordenar por</label><select id="actionSort"><option value="date">Fecha</option><option value="context">Contexto / prioridad</option><option value="project">Proyecto</option><option value="urgency">Urgencia de fecha límite</option></select></div>
   <button type="button" id="clearActionFilters" class="secondary action-clear">Limpiar filtros</button>
 </div>
+<div class="action-view-toolbar">
+  <label for="actionViewMode">Vista de próximas acciones</label>
+  <select id="actionViewMode"><option value="list">Lista</option><option value="day">Día</option><option value="week">Semana</option><option value="month">Mes</option></select>
+  <span class="small">Arrastra una tarea al día deseado para cambiar su fecha y hora de ejecución. Doble clic para abrirla.</span>
+</div>
+<div id="actionCalendar" class="hidden">
+  <div class="calendar-head"><div class="agenda-controls" style="margin:0"><button id="agendaPrev" class="secondary" type="button" aria-label="Periodo anterior">‹</button><button id="agendaToday" type="button">Hoy</button><button id="agendaNext" class="secondary" type="button" aria-label="Periodo siguiente">›</button></div><strong id="agendaLabel"></strong></div>
+  <div id="agendaCalendarGrid"></div>
+  <p class="small">Azul: fecha prevista de ejecución. Naranja: fecha límite. Puedes arrastrar las tareas para reprogramar su ejecución.</p>
+</div>
 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0">
   <button type="button" id="openPdfExport" class="secondary">▤ Exportar tareas a PDF</button>
 </div>
@@ -322,28 +360,6 @@ h3{font-size:15px;color:#526b99}
 </div>
 <div id="actionSummary" class="action-summary" aria-live="polite"></div>
 <div id="actionTasks"></div>
-</section>
-
-<section id="view-agenda" class="hidden">
-<h2>Agenda</h2>
-
-<div class="agenda-controls">
-<button id="agendaPrev" class="secondary" title="Periodo anterior" aria-label="Periodo anterior">‹</button>
-<button id="agendaToday" title="Ir a hoy" aria-label="Ir a hoy">Hoy</button>
-<button id="agendaNext" class="secondary" title="Periodo siguiente" aria-label="Periodo siguiente">›</button>
-<select id="agendaMode">
-<option value="week">Vista semanal</option>
-<option value="month">Vista mensual</option>
-</select>
-</div>
-
-<h3 id="agendaLabel"></h3>
-
-<h3>Tareas atrasadas</h3>
-<div id="agendaOverdue"></div>
-
-<h3>Tareas del periodo</h3>
-<div id="agendaTasks"></div>
 </section>
 
 <section id="view-history" class="hidden">
@@ -460,7 +476,8 @@ h3{font-size:15px;color:#526b99}
   </div>
 </div>
 
-<div id="taskDetailOverlay" class="task-detail-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="taskDetailHeading"><div class="task-detail-panel"><div class="task-detail-head"><h2 id="taskDetailHeading">Detalles de la tarea</h2><button type="button" id="closeTaskDetail" class="secondary" aria-label="Cerrar">✕</button></div><form id="taskDetailForm"><div class="task-detail-form"><div class="field full"><label for="detailTitle">Título</label><input id="detailTitle" required maxlength="250"></div><div class="field full"><label for="detailNotes">Más detalles / descripción</label><textarea id="detailNotes" placeholder="Describe qué hay que hacer, información útil, enlaces, pasos..."></textarea></div><div class="field"><label for="detailKind">Tipo</label><select id="detailKind"><option value="action">Próxima acción</option><option value="waiting_for">Pendiente de otra persona</option><option value="someday_maybe">Algún día / Tal vez</option><option value="reference">Referencia</option></select></div><div class="field"><label for="detailStatus">Estado</label><select id="detailStatus"><option value="inbox">Bandeja</option><option value="active">Activa</option><option value="scheduled">Programada</option><option value="waiting">En espera</option><option value="completed">Realizada</option><option value="archived">Archivada</option></select></div><div class="field"><label for="detailProject">Proyecto</label><select id="detailProject"></select></div><div class="field"><label for="detailArea">Área</label><select id="detailArea"></select></div><div class="field"><label for="detailContext">Contexto</label><select id="detailContext"></select></div><div class="field"><label for="detailWaiting">Esperando a</label><input id="detailWaiting" placeholder="Persona o elemento del que dependes"></div><div class="field"><label for="detailScheduled">Fecha programada</label><input id="detailScheduled" type="date"></div><div class="field"><label for="detailDue">Fecha límite</label><input id="detailDue" type="date"></div><div class="field full"><label for="detailReminder">Recordarme el (fecha y hora)</label><input id="detailReminder" type="datetime-local"></div></div><div class="task-detail-footer"><button type="button" id="cancelTaskDetail" class="secondary">Cancelar</button><button type="submit">Guardar tarea</button></div></form></div></div>
+<div id="taskDetailOverlay" class="task-detail-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="taskDetailHeading"><div class="task-detail-panel"><div class="task-detail-head"><h2 id="taskDetailHeading">Detalles de la tarea</h2><button type="button" id="closeTaskDetail" class="secondary" aria-label="Cerrar">✕</button></div><form id="taskDetailForm"><div class="task-detail-form"><div class="field full"><label for="detailTitle">Título</label><input id="detailTitle" required maxlength="250"></div><div class="field full"><label for="detailNotes">Más detalles / descripción</label><textarea id="detailNotes" placeholder="Describe qué hay que hacer, información útil, enlaces, pasos..."></textarea></div><div class="field"><label for="detailKind">Tipo</label><select id="detailKind"><option value="action">Próxima acción</option><option value="waiting_for">Pendiente de otra persona</option><option value="someday_maybe">Algún día / Tal vez</option><option value="reference">Referencia</option></select></div><div class="field"><label for="detailStatus">Estado</label><select id="detailStatus"><option value="inbox">Bandeja</option><option value="active">Activa</option><option value="scheduled">Programada</option><option value="waiting">En espera</option><option value="completed">Realizada</option><option value="archived">Archivada</option></select></div><div class="field"><label for="detailProject">Proyecto</label><select id="detailProject"></select></div><div class="field"><label for="detailArea">Área</label><select id="detailArea"></select></div><div class="field"><label for="detailContext">Contexto</label><select id="detailContext"></select></div><div class="field"><label for="detailWaiting">Esperando a</label><input id="detailWaiting" placeholder="Persona o elemento del que dependes"></div><div class="field"><label for="detailScheduled">Fecha disponible desde</label><input id="detailScheduled" type="date"></div><div class="field"><label for="detailDue">Fecha límite</label><input id="detailDue" type="date"></div><div class="field full"><label for="detailExecution">Fecha y hora prevista de ejecución (agenda)</label><input id="detailExecution" type="datetime-local"></div><div class="field full"><label for="detailReminder">Recordarme el (fecha y hora)</label><input id="detailReminder" type="datetime-local"></div>
+<div class="recurrence-panel"><label style="display:flex;align-items:center;gap:8px;font-weight:700"><input id="detailRecurrenceEnabled" type="checkbox" style="width:auto"> Repetir esta tarea automáticamente</label><div id="recurrenceOptions" class="grid hidden"><div class="field"><label for="detailRecurrenceFrequency">Frecuencia</label><select id="detailRecurrenceFrequency"><option value="daily">Diaria</option><option value="weekly">Semanal</option><option value="monthly">Mensual</option><option value="yearly">Anual</option></select></div><div class="field"><label for="detailRecurrenceInterval">Cada cuántos periodos</label><input id="detailRecurrenceInterval" type="number" min="1" max="365" value="1"></div><div class="field"><label for="detailRecurrenceAnchor">Calcular siguiente repetición desde</label><select id="detailRecurrenceAnchor"><option value="scheduled">Fecha prevista de ejecución</option><option value="completed">Fecha real de finalización</option></select></div><div class="field"><label for="detailRecurrenceDay">Día del mes (opcional)</label><input id="detailRecurrenceDay" type="number" min="1" max="31" placeholder="Usar el día de la fecha base"></div><div class="field full"><label>Días de la semana (solo para frecuencia semanal)</label><div class="recurrence-weekdays"><label><input type="checkbox" name="recurrenceWeekday" value="0">Lun</label><label><input type="checkbox" name="recurrenceWeekday" value="1">Mar</label><label><input type="checkbox" name="recurrenceWeekday" value="2">Mié</label><label><input type="checkbox" name="recurrenceWeekday" value="3">Jue</label><label><input type="checkbox" name="recurrenceWeekday" value="4">Vie</label><label><input type="checkbox" name="recurrenceWeekday" value="5">Sáb</label><label><input type="checkbox" name="recurrenceWeekday" value="6">Dom</label></div></div></div><p class="small">Al completar una tarea recurrente, se creará la siguiente ocurrencia. Las tareas anteriores permanecerán en el historial.</p></div></div><div class="task-detail-footer"><button type="button" id="cancelTaskDetail" class="secondary">Cancelar</button><button type="submit">Guardar tarea</button></div></form></div></div>
 <script type="module">
 import { createClient } from
 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
@@ -500,6 +517,7 @@ const WEEKLY_PHASES = [
 
 let agendaMode = 'week';
 let agendaDate = new Date();
+let actionViewMode = ['list','day','week','month'].includes(localStorage.getItem('miGtdActionViewMode')) ? localStorage.getItem('miGtdActionViewMode') : 'list';
 let actionFilters = {context:[],project:[],status:[],date:[],sort:'date'};
 let globalSearchFilters = {status:[],project:[],context:[],date:[]};
 let globalSearchTimer = null;
@@ -685,13 +703,14 @@ function getWeeklyData() {
   const inbox = tasks.filter(t => t.status === 'inbox');
   const someday = tasks.filter(t => t.kind === 'someday_maybe' && !['completed','archived'].includes(t.status));
   const waiting = open.filter(t => t.status === 'waiting');
+  const staleWaiting = waiting.filter(t => t.updated_at && (Date.now()-new Date(t.updated_at).getTime())>14*86400000);
   const actionable = open.filter(t => t.kind === 'action' && ['active','scheduled','waiting'].includes(t.status));
   const overdue = open.filter(t => {const d=parseLocalDate(t.due_at);return d && d<today;});
   const inSeven = open.filter(t => [t.available_from,t.due_at].some(v=>{const d=parseLocalDate(v);return d && d>=today && d<horizon;}));
   const later = open.filter(t => [t.available_from,t.due_at].some(v=>{const d=parseLocalDate(v);return d && d>=horizon;}));
   const oldSomeday = someday.filter(t => t.created_at && (Date.now()-new Date(t.created_at).getTime())>90*86400000);
   const projectInfo = weeklyProjectDiagnostics();
-  return {today, inbox, someday, waiting, actionable, overdue, inSeven, later, oldSomeday, projectInfo, open};
+  return {today, inbox, someday, waiting, staleWaiting, actionable, overdue, inSeven, later, oldSomeday, projectInfo, open};
 }
 function getWeeklyCounts() {
   const d=getWeeklyData();
@@ -710,7 +729,7 @@ function renderWeeklyOverview() {
   const d=getWeeklyData();
   const metrics=[
     ['Bandeja',d.inbox.length],['Vencidas',d.overdue.length],['Proyectos activos',d.projectInfo.active.length],
-    ['Sin próxima acción',d.projectInfo.withoutNext.length],['En espera',d.waiting.length],['Ideas antiguas',d.oldSomeday.length]
+    ['Sin próxima acción',d.projectInfo.withoutNext.length],['En espera',d.waiting.length],['En espera >14 días',d.staleWaiting.length],['Ideas antiguas',d.oldSomeday.length]
   ];
   root.innerHTML='<strong>Diagnóstico del sistema</strong><p class="weekly-hint">Indicadores calculados con tus tareas y proyectos actuales. Pulsa los contadores de cada fase para revisar los elementos.</p>';
   const grid=document.createElement('div');grid.className='weekly-metrics';
@@ -728,6 +747,7 @@ function weeklyItemsFor(key) {
   if(key==='finalizable')return {title:'Proyectos finalizables',items:d.projectInfo.finalizable.map(p=>({project:p,reason:'Todas las tareas del proyecto están completadas'})),kind:'projects'};
   if(key==='actions')return {title:'Próximas acciones',items:d.actionable,kind:'tasks'};
   if(key==='waiting')return {title:'Tareas en espera',items:d.waiting,kind:'tasks'};
+  if(key==='staleWaiting')return {title:'Tareas en espera desde hace más de 14 días',items:d.staleWaiting,kind:'tasks'};
   if(key==='agenda')return {title:'Agenda: vencidas, próximos siete días y posteriores',items:[...d.overdue,...d.inSeven,...d.later].filter((t,i,a)=>a.findIndex(x=>x.id===t.id)===i),kind:'tasks'};
   if(key==='someday')return {title:'Algún día / Tal vez',items:d.someday,kind:'tasks'};
   if(key==='oldSomeday')return {title:'Ideas antiguas (más de 90 días)',items:d.oldSomeday,kind:'tasks'};
@@ -793,7 +813,7 @@ function renderWeeklyPhases() {
     const count=getWeeklyCounts()[phase.id];
     const badge=document.createElement('button');badge.type='button';badge.className='weekly-count '+count.tone;badge.textContent=count.label;badge.title=count.key==='creative'?'Indicador informativo':'Pulsa para revisar estos elementos';badge.disabled=count.key==='creative';if(count.key!=='creative')badge.addEventListener('click',()=>openWeeklyModal(count.key));
     titleWrap.append(title,badge);
-    if(phase.id==='actions'){const waitingBtn=document.createElement('button');waitingBtn.type='button';waitingBtn.className='weekly-count warn';waitingBtn.textContent=getWeeklyData().waiting.length+' en espera · revisar';waitingBtn.title='Revisar personas y seguimientos pendientes';waitingBtn.addEventListener('click',()=>openWeeklyModal('waiting'));titleWrap.append(waitingBtn);}
+    if(phase.id==='actions'){const waitingBtn=document.createElement('button');waitingBtn.type='button';waitingBtn.className='weekly-count warn';waitingBtn.textContent=getWeeklyData().waiting.length+' en espera · revisar';waitingBtn.title='Revisar personas y seguimientos pendientes';waitingBtn.addEventListener('click',()=>openWeeklyModal('waiting'));titleWrap.append(waitingBtn);const staleBtn=document.createElement('button');staleBtn.type='button';staleBtn.className='weekly-count warn';staleBtn.textContent=getWeeklyData().staleWaiting.length+' >14 días';staleBtn.title='Seguimientos en espera sin actualizar desde hace más de 14 días';staleBtn.addEventListener('click',()=>openWeeklyModal('staleWaiting'));titleWrap.append(staleBtn);}
     if(phase.id==='someday'){const oldBtn=document.createElement('button');oldBtn.type='button';oldBtn.className='weekly-count warn';oldBtn.textContent=getWeeklyData().oldSomeday.length+' antiguas · revisar';oldBtn.title='Revisar ideas con más de 90 días';oldBtn.addEventListener('click',()=>openWeeklyModal('oldSomeday'));titleWrap.append(oldBtn);}
     const desc=document.createElement('p');desc.className='small';desc.textContent=phase.description;
     if(phase.id==='projects'){
@@ -881,8 +901,8 @@ function renderAll() {
   renderProjects();
   renderAreas();
   renderContexts();
-  renderAgenda();
   renderHistory();
+  changeActionView(actionViewMode);
 }
 
 function optionList(items, selected, placeholder) {
@@ -938,12 +958,21 @@ function openTaskDetails(taskId) {
   $('detailScheduled').value = task.available_from ? String(task.available_from).slice(0,10) : '';
   $('detailDue').value = task.due_at ? String(task.due_at).slice(0,10) : '';
   $('detailReminder').value = toLocalDateTimeInput(task.reminder_at);
+  $('detailExecution').value = toLocalDateTimeInput(task.scheduled_at);
+  $('detailRecurrenceEnabled').checked = !!task.recurrence_enabled;
+  $('recurrenceOptions').classList.toggle('hidden', !task.recurrence_enabled);
+  $('detailRecurrenceFrequency').value = task.recurrence_frequency || 'weekly';
+  $('detailRecurrenceInterval').value = task.recurrence_interval || 1;
+  $('detailRecurrenceAnchor').value = task.recurrence_anchor || 'scheduled';
+  $('detailRecurrenceDay').value = task.recurrence_day_of_month || '';
+  document.querySelectorAll('input[name="recurrenceWeekday"]').forEach(input => { input.checked = (task.recurrence_weekdays || []).includes(Number(input.value)); });
   $('taskDetailForm').dataset.taskId = task.id; $('taskDetailOverlay').classList.remove('hidden'); document.body.style.overflow = 'hidden';
 }
 function closeTaskDetails() { $('taskDetailOverlay').classList.add('hidden'); document.body.style.overflow = ''; }
 $('closeTaskDetail').addEventListener('click', closeTaskDetails); $('cancelTaskDetail').addEventListener('click', closeTaskDetails);
 $('taskDetailOverlay').addEventListener('click', e => { if (e.target === $('taskDetailOverlay')) closeTaskDetails(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('taskDetailOverlay').classList.contains('hidden')) closeTaskDetails(); });
+$('detailRecurrenceEnabled').addEventListener('change',e=>$('recurrenceOptions').classList.toggle('hidden',!e.target.checked));
 $('taskDetailForm').addEventListener('submit', async e => {
   e.preventDefault(); const id = e.currentTarget.dataset.taskId; const task = tasks.find(t => t.id === id); if (!task) return;
   const kind = $('detailKind').value, status = $('detailStatus').value;
@@ -953,11 +982,20 @@ $('taskDetailForm').addEventListener('submit', async e => {
     available_from:$('detailScheduled').value ? $('detailScheduled').value+'T00:00:00' : null,
     due_at:$('detailDue').value ? $('detailDue').value+'T00:00:00' : null,
     reminder_at:$('detailReminder').value ? new Date($('detailReminder').value).toISOString() : null,
+    scheduled_at:$('detailExecution').value ? new Date($('detailExecution').value).toISOString() : null,
+    recurrence_enabled:$('detailRecurrenceEnabled').checked,
+    recurrence_frequency:$('detailRecurrenceEnabled').checked ? $('detailRecurrenceFrequency').value : null,
+    recurrence_interval:$('detailRecurrenceEnabled').checked ? Math.max(1,Math.min(365,Number($('detailRecurrenceInterval').value)||1)) : null,
+    recurrence_anchor:$('detailRecurrenceAnchor').value,
+    recurrence_day_of_month:$('detailRecurrenceDay').value ? Math.max(1,Math.min(31,Number($('detailRecurrenceDay').value))) : null,
+    recurrence_weekdays:$('detailRecurrenceEnabled').checked && $('detailRecurrenceFrequency').value==='weekly' ? [...document.querySelectorAll('input[name="recurrenceWeekday"]:checked')].map(x=>Number(x.value)) : null,
+    recurrence_series_id:$('detailRecurrenceEnabled').checked ? (task.recurrence_series_id || (window.crypto?.randomUUID ? crypto.randomUUID() : null)) : null,
     completed_at:status === 'completed' ? (task.completed_at || new Date().toISOString()) : null,updated_at:new Date().toISOString()};
   if (!updates.title) { alert('El título es obligatorio.'); return; }
+  if (updates.recurrence_enabled && updates.recurrence_frequency==='weekly' && (!updates.recurrence_weekdays || !updates.recurrence_weekdays.length)) { alert('Selecciona al menos un día de la semana para la repetición semanal.'); return; }
   const btn=e.currentTarget.querySelector('button[type="submit"]'); btn.disabled=true;
   const {error}=await supabase.from('tasks').update(updates).eq('id',id).eq('workspace_id',workspaceId); btn.disabled=false;
-  if(error){errorMessage(error);return;} clearMessage();closeTaskDetails();await loadAll();
+  if(error){errorMessage(error);return;} clearMessage();closeTaskDetails();if(status==='completed' && task.status!=='completed'){await completeTaskAndRepeat({...task,...updates});}else{await loadAll();}
 });
 
 function populatePdfExportFilters() {
@@ -1041,10 +1079,10 @@ function actionDateCategory(task) {
   if (task.status === 'waiting') return 'waiting';
   const today = startOfDay(new Date());
   const due = parseLocalDate(task.due_at);
-  const available = parseLocalDate(task.available_from);
+  const available = parseLocalDate(task.available_from || task.scheduled_at);
   if (due && due < today) return 'overdue';
   if (available && available > today) return 'future';
-  if (!task.available_from && !task.due_at) return 'nodate';
+  if (!task.available_from && !task.due_at && !task.scheduled_at) return 'nodate';
   return 'today';
 }
 
@@ -1074,7 +1112,7 @@ function sortActionTasks(items) {
   const copy=[...items];
   const textFor=(id,list)=>list.find(x=>x.id===id)?.name?.toLocaleLowerCase('es')||'';
   const dueValue=t=>t.due_at?String(t.due_at).slice(0,10):'9999-12-31';
-  const availableValue=t=>t.available_from?String(t.available_from).slice(0,10):'0000-00-00';
+  const availableValue=t=>t.scheduled_at?String(t.scheduled_at).slice(0,16):(t.available_from?String(t.available_from).slice(0,10):'0000-00-00');
   copy.sort((a,b)=>{
     if(actionFilters.sort==='context') return textFor(a.context_id,contexts).localeCompare(textFor(b.context_id,contexts),'es') || dueValue(a).localeCompare(dueValue(b));
     if(actionFilters.sort==='project') return textFor(a.project_id,projects).localeCompare(textFor(b.project_id,projects),'es') || dueValue(a).localeCompare(dueValue(b));
@@ -1141,6 +1179,7 @@ function addActionQuickControls(row, task) {
 function renderActionTasks() {
   const root=$('actionTasks');if(!root)return;
   populateActionFilters();
+  if($('actionViewMode')){ $('actionViewMode').value=actionViewMode; $('actionTasks').classList.toggle('hidden',actionViewMode!=='list'); $('actionSummary').classList.toggle('hidden',actionViewMode!=='list'); $('actionCalendar').classList.toggle('hidden',actionViewMode==='list'); }
   let items=tasks.filter(t=>t.kind==='action' && ['active','scheduled','waiting'].includes(t.status));
   if(actionFilters.context.length)items=items.filter(t=>actionFilters.context.includes(t.context_id));
   if(actionFilters.project.length)items=items.filter(t=>actionFilters.project.includes(t.project_id));
@@ -1171,6 +1210,63 @@ function renderActionTasks() {
   });
 }
 
+async function nextRecurrenceDate(task, completedAt) {
+  const base = task.recurrence_anchor === 'completed'
+    ? new Date(completedAt)
+    : new Date(task.scheduled_at || task.available_from || completedAt);
+  if (Number.isNaN(base.getTime())) return null;
+  const interval = Math.max(1, Number(task.recurrence_interval) || 1);
+  const frequency = task.recurrence_frequency || 'weekly';
+  const next = new Date(base);
+  if (frequency === 'daily') next.setDate(next.getDate() + interval);
+  else if (frequency === 'monthly') {
+    const day = Number(task.recurrence_day_of_month) || base.getDate();
+    next.setDate(1); next.setMonth(next.getMonth() + interval);
+    const last = new Date(next.getFullYear(), next.getMonth()+1, 0).getDate(); next.setDate(Math.min(day,last));
+  } else if (frequency === 'yearly') {
+    const day = Number(task.recurrence_day_of_month) || base.getDate();
+    const month = base.getMonth(); next.setFullYear(next.getFullYear()+interval, month, 1);
+    const last = new Date(next.getFullYear(), month+1, 0).getDate(); next.setDate(Math.min(day,last));
+  } else {
+    const weekdays = Array.isArray(task.recurrence_weekdays) && task.recurrence_weekdays.length
+      ? task.recurrence_weekdays : [(base.getDay()+6)%7];
+    const start = startOfDay(base);
+    for (let offset=1; offset<=interval*7+7; offset++) {
+      const candidate = new Date(start); candidate.setDate(candidate.getDate()+offset);
+      const weekIndex = Math.floor((candidate - mondayOf(start))/(7*86400000));
+      if (weekIndex % interval === 0 && weekdays.includes((candidate.getDay()+6)%7)) { next.setFullYear(candidate.getFullYear(),candidate.getMonth(),candidate.getDate()); break; }
+    }
+  }
+  next.setHours(base.getHours(),base.getMinutes(),0,0);
+  return next;
+}
+
+async function completeTaskAndRepeat(task) {
+  const now = new Date().toISOString();
+  const {error} = await supabase.from('tasks').update({status:'completed',completed_at:now,updated_at:now}).eq('id',task.id).eq('workspace_id',workspaceId);
+  if(error){errorMessage(error);return;}
+  if(task.recurrence_enabled && task.recurrence_frequency){
+    const nextDate = await nextRecurrenceDate(task, now);
+    if(nextDate){
+      const seriesId = task.recurrence_series_id || (window.crypto?.randomUUID ? crypto.randomUUID() : null);
+      const occurrenceKey = localDateString(nextDate);
+      const nextTask = {
+        workspace_id:workspaceId,title:task.title,notes:task.notes||null,kind:task.kind||'action',status:'scheduled',
+        project_id:task.project_id||null,area_id:task.area_id||null,context_id:task.context_id||null,
+        waiting_for:task.waiting_for||null,available_from:null,due_at:null,reminder_at:null,
+        scheduled_at:nextDate.toISOString(),completed_at:null,recurrence_enabled:true,
+        recurrence_frequency:task.recurrence_frequency,recurrence_interval:task.recurrence_interval||1,
+        recurrence_day_of_month:task.recurrence_day_of_month||null,recurrence_weekdays:task.recurrence_weekdays||null,
+        recurrence_anchor:task.recurrence_anchor||'scheduled',recurrence_series_id:seriesId,occurrence_key:occurrenceKey
+      };
+      const {error:insertError}=await supabase.from('tasks').insert(nextTask);
+      if(insertError && insertError.code!=='23505'){errorMessage(new Error('La tarea se completó, pero no se pudo crear la siguiente repetición: '+insertError.message));return;}
+      if(!task.recurrence_series_id && seriesId){await supabase.from('tasks').update({recurrence_series_id:seriesId,occurrence_key:localDateString(new Date(task.scheduled_at||task.available_from||now))}).eq('id',task.id).eq('workspace_id',workspaceId);}
+    }
+  }
+  await loadAll();
+}
+
 function renderTasks(containerId, items) {
   const container=$(containerId); container.innerHTML='';
   if(!items.length){container.textContent='No hay elementos en este apartado.';return;}
@@ -1180,7 +1276,7 @@ function renderTasks(containerId, items) {
     row.classList.add(task.status==='completed'?'state-completed':(['archived'].includes(task.status)||task.kind==='reference'?'state-muted':task.status==='waiting'?'state-waiting':isOverdue?'state-overdue':'state-action'));
     const main=document.createElement('div');main.className='task-mainline';
     const title=document.createElement('div');title.className='task-title';title.textContent=task.title||'Sin título';title.tabIndex=0;title.setAttribute('role','button');
-    title.setAttribute('aria-label','Abrir detalles de '+(task.title||'la tarea'));title.addEventListener('click',()=>openTaskDetails(task.id));
+    title.setAttribute('aria-label','Abrir detalles de '+(task.title||'la tarea'));title.addEventListener('click',()=>openTaskDetails(task.id));title.addEventListener('dblclick',()=>openTaskDetails(task.id));
     title.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openTaskDetails(task.id);}});main.append(title);
     const badges=document.createElement('div');badges.className='task-date-badges';
     if(task.available_from){const b=document.createElement('span');b.className='date-badge';const d=parseLocalDate(task.available_from);b.textContent='Desde '+(d?d.toLocaleDateString('es-ES'):String(task.available_from).slice(0,10));badges.append(b);}
@@ -1191,114 +1287,73 @@ function renderTasks(containerId, items) {
     const meta=document.createElement('div');meta.className='task-meta';const project=projects.find(p=>p.id===task.project_id),area=areas.find(a=>a.id===task.area_id),context=contexts.find(c=>c.id===task.context_id);
     meta.textContent=[project?'Proyecto: '+project.name:'',area?'Área: '+area.name:'',context?'Contexto: '+context.name:'',task.status==='waiting'?'En espera':'',task.status==='completed'?'Realizada':'',task.status==='archived'?'Archivada':''].filter(Boolean).join(' · ');if(meta.textContent)row.append(meta);
     const actions=document.createElement('div');actions.className='task-actions';actions.append(iconButton('edit','Ver / editar detalles','secondary',()=>openTaskDetails(task.id)));
-    if(task.status!=='completed')actions.append(iconButton('check','Marcar como realizada','green',async()=>{const now=new Date().toISOString();const {error}=await supabase.from('tasks').update({status:'completed',completed_at:now,updated_at:now}).eq('id',task.id).eq('workspace_id',workspaceId);if(error){errorMessage(error);return;}await loadAll();}));
+    if(task.status!=='completed')actions.append(iconButton('check','Marcar como realizada','green',async()=>completeTaskAndRepeat(task)));
     actions.append(iconButton('archive','Archivar','secondary',async()=>{const {error}=await supabase.from('tasks').update({status:'archived',updated_at:new Date().toISOString()}).eq('id',task.id).eq('workspace_id',workspaceId);if(error){errorMessage(error);return;}await loadAll();}));
     actions.append(iconButton('trash','Eliminar definitivamente','red',async()=>{if(!confirm('¿Eliminar definitivamente esta tarea? Esta acción no se puede deshacer.'))return;const {error}=await supabase.from('tasks').delete().eq('id',task.id).eq('workspace_id',workspaceId);if(error){errorMessage(error);return;}await loadAll();}));
-    row.append(actions);container.append(row);
+    row.append(actions);
+    if(containerId==='inboxTasks'){
+      const quick=document.createElement('div');quick.className='inbox-process-controls';
+      const choices=[['Próxima acción',{kind:'action',status:'active'}],['En espera',{kind:'waiting_for',status:'waiting'}],['Algún día',{kind:'someday_maybe',status:'active'}]];
+      choices.forEach(([label,updates])=>{const btn=document.createElement('button');btn.type='button';btn.className='secondary';btn.textContent=label;btn.addEventListener('click',async()=>{btn.disabled=true;const {error}=await supabase.from('tasks').update({...updates,updated_at:new Date().toISOString()}).eq('id',task.id).eq('workspace_id',workspaceId);btn.disabled=false;if(error){errorMessage(error);return;}await loadAll();});quick.append(btn);});
+      const projectBtn=document.createElement('button');projectBtn.type='button';projectBtn.className='secondary';projectBtn.textContent='Asignar a proyecto';projectBtn.addEventListener('click',()=>{openTaskDetails(task.id);$('detailProject').focus();});quick.append(projectBtn);row.append(quick);
+    }
+    container.append(row);
   });
 }
 
-/* AGENDA */
-
+/* AGENDA INTEGRADA EN PRÓXIMAS ACCIONES */
+function calendarTaskDate(task) {
+  return task.scheduled_at || task.due_at || task.available_from || null;
+}
+function changeActionView(mode) {
+  actionViewMode=mode; localStorage.setItem('miGtdActionViewMode',mode);
+  $('actionViewMode').value=mode;
+  $('actionTasks').classList.toggle('hidden',mode!=='list');
+  $('actionSummary').classList.toggle('hidden',mode!=='list');
+  $('actionCalendar').classList.toggle('hidden',mode==='list');
+  if(mode!=='list')renderAgenda();
+}
+async function moveTaskToCalendarDate(taskId, dateString) {
+  const task=tasks.find(t=>t.id===taskId); if(!task)return;
+  const old=task.scheduled_at?new Date(task.scheduled_at):null;
+  const next=new Date(dateString+'T00:00:00');
+  if(old){next.setHours(old.getHours(),old.getMinutes(),0,0);}
+  const {error}=await supabase.from('tasks').update({scheduled_at:next.toISOString(),updated_at:new Date().toISOString()}).eq('id',taskId).eq('workspace_id',workspaceId);
+  if(error){errorMessage(error);return;} await loadAll();
+}
 function renderAgenda() {
-  const overdueContainer = $('agendaOverdue');
-  const periodContainer = $('agendaTasks');
-
-  if (!overdueContainer || !periodContainer) return;
-
-  overdueContainer.innerHTML = '';
-  periodContainer.innerHTML = '';
-
-  const today = startOfDay(new Date());
-  let start, end;
-
-  if (agendaMode === 'week') {
-    start = startOfDay(agendaDate);
-
-    const weekday = (start.getDay() + 6) % 7;
-    start.setDate(start.getDate() - weekday);
-
-    end = new Date(start);
-    end.setDate(end.getDate() + 7);
-
-    const lastDay = new Date(end);
-    lastDay.setDate(lastDay.getDate() - 1);
-
-    $('agendaLabel').textContent =
-      'Semana del ' + start.toLocaleDateString('es-ES') +
-      ' al ' + lastDay.toLocaleDateString('es-ES');
-
-  } else {
-    start = new Date(
-      agendaDate.getFullYear(),
-      agendaDate.getMonth(),
-      1
-    );
-
-    end = new Date(
-      agendaDate.getFullYear(),
-      agendaDate.getMonth() + 1,
-      1
-    );
-
-    $('agendaLabel').textContent =
-      agendaDate.toLocaleDateString('es-ES', {
-        month: 'long',
-        year: 'numeric'
-      });
-  }
-
-  const activeTasks = tasks.filter(t =>
-    !['completed', 'archived'].includes(t.status)
-  );
-
-  const overdue = activeTasks.filter(t => {
-    const dueDate = parseLocalDate(t.due_at);
-    return dueDate && dueDate < today;
+  const root=$('agendaCalendarGrid'); if(!root)return;
+  root.innerHTML='';
+  const mode=actionViewMode==='list'?'week':actionViewMode;
+  let start,end;
+  if(mode==='day'){start=startOfDay(agendaDate);end=new Date(start);end.setDate(end.getDate()+1);$('agendaLabel').textContent=start.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long',year:'numeric'});}
+  else if(mode==='week'){start=mondayOf(agendaDate);end=new Date(start);end.setDate(end.getDate()+7);const last=new Date(end);last.setDate(last.getDate()-1);$('agendaLabel').textContent='Semana del '+start.toLocaleDateString('es-ES')+' al '+last.toLocaleDateString('es-ES');}
+  else {start=new Date(agendaDate.getFullYear(),agendaDate.getMonth(),1);const gridStart=mondayOf(start);end=new Date(agendaDate.getFullYear(),agendaDate.getMonth()+1,1);$('agendaLabel').textContent=agendaDate.toLocaleDateString('es-ES',{month:'long',year:'numeric'});start=gridStart;end=new Date(end);end.setDate(end.getDate()+((7-end.getDay())%7)+1);}
+  const days=[];for(let d=new Date(start);d<end;d.setDate(d.getDate()+1))days.push(new Date(d));
+  const grid=document.createElement('div');grid.className=mode==='day'?'calendar-day-view':'calendar-grid';
+  if(mode!=='day')['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].forEach(day=>{const label=document.createElement('div');label.className='calendar-weekday';label.textContent=day;grid.append(label);});
+  const active=tasks.filter(t=>!['completed','archived'].includes(t.status));
+  days.forEach(day=>{
+    const key=localDateString(day),cell=document.createElement('div');cell.className='calendar-day';
+    if(localDateString(day)===localDateString(new Date()))cell.classList.add('is-today');
+    if(mode==='month'&&day.getMonth()!==agendaDate.getMonth())cell.classList.add('is-outside');
+    const number=document.createElement('div');number.className='calendar-day-number';number.textContent=mode==='day'?key:day.getDate();cell.append(number);
+    const dayTasks=active.filter(t=>[t.scheduled_at,t.due_at,t.available_from].some(v=>v&&String(v).slice(0,10)===key));
+    dayTasks.sort((a,b)=>(a.scheduled_at||a.due_at||a.available_from||'').localeCompare(b.scheduled_at||b.due_at||b.available_from||''));
+    dayTasks.forEach(task=>{
+      const isDue=task.due_at&&String(task.due_at).slice(0,10)===key&&(!task.scheduled_at||String(task.scheduled_at).slice(0,10)!==key);
+      const event=document.createElement('button');event.type='button';event.className='calendar-event'+(isDue?' due-event':'');event.textContent=(task.scheduled_at?'◷ '+new Date(task.scheduled_at).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})+' ':'')+(isDue?'Límite: ':'')+(task.title||'Sin título');event.title=(task.scheduled_at?'Prevista: '+new Date(task.scheduled_at).toLocaleString('es-ES')+' · ':'')+(task.due_at?'Límite: '+String(task.due_at).slice(0,10):'');
+      event.draggable=!!task.scheduled_at;event.addEventListener('dblclick',()=>openTaskDetails(task.id));event.addEventListener('click',()=>openTaskDetails(task.id));
+      if(event.draggable)event.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',task.id);e.dataTransfer.effectAllowed='move';});
+      cell.append(event);
+    });
+    if(!dayTasks.length){const empty=document.createElement('div');empty.className='calendar-empty';empty.textContent='—';cell.append(empty);}
+    cell.addEventListener('dragover',e=>{e.preventDefault();cell.classList.add('is-drop-target');});
+    cell.addEventListener('dragleave',()=>cell.classList.remove('is-drop-target'));
+    cell.addEventListener('drop',e=>{e.preventDefault();cell.classList.remove('is-drop-target');const id=e.dataTransfer.getData('text/plain');if(id)moveTaskToCalendarDate(id,key);});
+    grid.append(cell);
   });
-
-  const inPeriod = activeTasks.filter(t => {
-    const dates = [t.available_from, t.due_at].filter(Boolean);
-
-    return dates.some(value => {
-      const date = parseLocalDate(value);
-      return date && date >= start && date < end;
-    });
-  });
-
-  function addAgendaItems(container, items) {
-    if (!items.length) {
-      container.textContent = 'No hay tareas en este apartado.';
-      return;
-    }
-    items.sort((a, b) => {
-      const dateA = a.available_from || a.due_at || '';
-      const dateB = b.available_from || b.due_at || '';
-      return dateA.localeCompare(dateB);
-    });
-    renderTasks(container.id, items);
-    items.forEach((task, index) => {
-      const row = container.children[index];
-      if (!row) return;
-      const dates = document.createElement('div');
-      dates.className = 'task-meta';
-      const details = [];
-      if (task.available_from) {
-        const date = parseLocalDate(task.available_from);
-        details.push('Programada: ' + date.toLocaleDateString('es-ES'));
-      }
-      if (task.due_at) {
-        const date = parseLocalDate(task.due_at);
-        details.push('Fecha límite: ' + date.toLocaleDateString('es-ES'));
-      }
-      dates.textContent = details.join(' · ');
-      const title = row.querySelector('.task-title');
-      if (title) title.after(dates);
-    });
-  }
-
-  addAgendaItems(overdueContainer, overdue);
-  addAgendaItems(periodContainer, inPeriod);
+  root.append(grid);
 }
 
 /* HISTORIAL */
@@ -1921,7 +1976,6 @@ document.querySelectorAll('[data-view]').forEach(button => {
     [
       'inbox',
       'actions',
-      'agenda',
       'history',
       'projects',
       'areas',
@@ -1936,7 +1990,6 @@ document.querySelectorAll('[data-view]').forEach(button => {
       );
     });
 
-    if (currentView === 'agenda') renderAgenda();
     if (currentView === 'history') renderHistory();
     if (currentView === 'weekly') loadWeeklyReview();
   });
@@ -1997,39 +2050,12 @@ $('clearGlobalSearch').addEventListener('click',()=>{
 });
 [['globalStatusFilter','status'],['globalProjectFilter','project'],['globalContextFilter','context'],['globalDateFilter','date']].forEach(([id,key])=>$(id).addEventListener('change',e=>{globalSearchFilters[key]=selectedValues(e.target);renderGlobalTaskSearch();}));
 
-/* CONTROLES DE AGENDA */
-
-$('agendaMode').addEventListener('change', e => {
-  agendaMode = e.target.value;
-  renderAgenda();
-});
-
-$('agendaPrev').addEventListener('click', () => {
-  if (agendaMode === 'week') {
-    agendaDate.setDate(agendaDate.getDate() - 7);
-  } else {
-    agendaDate.setDate(1);
-    agendaDate.setMonth(agendaDate.getMonth() - 1);
-  }
-
-  renderAgenda();
-});
-
-$('agendaNext').addEventListener('click', () => {
-  if (agendaMode === 'week') {
-    agendaDate.setDate(agendaDate.getDate() + 7);
-  } else {
-    agendaDate.setDate(1);
-    agendaDate.setMonth(agendaDate.getMonth() + 1);
-  }
-
-  renderAgenda();
-});
-
-$('agendaToday').addEventListener('click', () => {
-  agendaDate = new Date();
-  renderAgenda();
-});
+/* CONTROLES DE AGENDA INTEGRADA */
+$('actionViewMode').value=actionViewMode;
+$('actionViewMode').addEventListener('change',e=>changeActionView(e.target.value));
+$('agendaPrev').addEventListener('click',()=>{if(actionViewMode==='day')agendaDate.setDate(agendaDate.getDate()-1);else if(actionViewMode==='week')agendaDate.setDate(agendaDate.getDate()-7);else agendaDate.setMonth(agendaDate.getMonth()-1);renderAgenda();});
+$('agendaNext').addEventListener('click',()=>{if(actionViewMode==='day')agendaDate.setDate(agendaDate.getDate()+1);else if(actionViewMode==='week')agendaDate.setDate(agendaDate.getDate()+7);else agendaDate.setMonth(agendaDate.getMonth()+1);renderAgenda();});
+$('agendaToday').addEventListener('click',()=>{agendaDate=new Date();renderAgenda();});
 
 /* VENTANAS DE CUENTA Y COPIAS DE SEGURIDAD */
 function openAccountModal(id) {
