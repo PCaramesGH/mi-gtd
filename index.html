@@ -191,7 +191,7 @@ h3{font-size:15px;color:#526b99}
 .action-view-toolbar label{font-weight:650}
 .action-view-toolbar select{width:auto;min-width:145px}
 #actionCalendar{margin-top:12px}
-.calendar-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:10px 0}
+.calendar-unscheduled{border:1px dashed #cbd5e1;border-radius:9px;padding:10px;margin:10px 0;background:#fbfcff}.calendar-unscheduled-list{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}.calendar-unscheduled-item{background:#eef2f7;color:#344563;border:1px solid #d5dce7;padding:6px 9px;border-radius:7px;font-size:11px;cursor:grab}.calendar-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:10px 0}
 .calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
 .calendar-day{min-height:112px;padding:7px;border:1px solid #e1e8f2;border-radius:8px;background:#fff;min-width:0}
 .calendar-day.is-today{border:2px solid #3157d5;background:#f7f9ff}
@@ -336,7 +336,7 @@ h3{font-size:15px;color:#526b99}
 </div>
 <div id="actionCalendar" class="hidden">
   <div class="calendar-head"><div class="agenda-controls" style="margin:0"><button id="agendaPrev" class="secondary" type="button" aria-label="Periodo anterior">‹</button><button id="agendaToday" type="button">Hoy</button><button id="agendaNext" class="secondary" type="button" aria-label="Periodo siguiente">›</button></div><strong id="agendaLabel"></strong></div>
-  <div id="agendaCalendarGrid"></div>
+  <div id="calendarUnscheduled"></div><div id="agendaCalendarGrid"></div>
   <p class="small">Azul: fecha prevista de ejecución. Naranja: fecha límite. Puedes arrastrar las tareas para reprogramar su ejecución.</p>
 </div>
 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0">
@@ -1211,33 +1211,44 @@ function renderActionTasks() {
 }
 
 async function nextRecurrenceDate(task, completedAt) {
-  const base = task.recurrence_anchor === 'completed'
-    ? new Date(completedAt)
+  const completed = new Date(completedAt);
+  const anchor = task.recurrence_anchor === 'completed'
+    ? completed
     : new Date(task.scheduled_at || task.available_from || completedAt);
-  if (Number.isNaN(base.getTime())) return null;
+  if (Number.isNaN(anchor.getTime()) || Number.isNaN(completed.getTime())) return null;
   const interval = Math.max(1, Number(task.recurrence_interval) || 1);
   const frequency = task.recurrence_frequency || 'weekly';
-  const next = new Date(base);
-  if (frequency === 'daily') next.setDate(next.getDate() + interval);
-  else if (frequency === 'monthly') {
-    const day = Number(task.recurrence_day_of_month) || base.getDate();
-    next.setDate(1); next.setMonth(next.getMonth() + interval);
-    const last = new Date(next.getFullYear(), next.getMonth()+1, 0).getDate(); next.setDate(Math.min(day,last));
+  const next = new Date(anchor);
+  if (frequency === 'daily') {
+    next.setDate(next.getDate() + interval);
+    while (next <= completed) next.setDate(next.getDate() + interval);
+  } else if (frequency === 'monthly') {
+    const day = Number(task.recurrence_day_of_month) || anchor.getDate();
+    do {
+      next.setDate(1); next.setMonth(next.getMonth() + interval);
+      const last = new Date(next.getFullYear(), next.getMonth()+1, 0).getDate(); next.setDate(Math.min(day,last));
+    } while (next <= completed);
   } else if (frequency === 'yearly') {
-    const day = Number(task.recurrence_day_of_month) || base.getDate();
-    const month = base.getMonth(); next.setFullYear(next.getFullYear()+interval, month, 1);
-    const last = new Date(next.getFullYear(), month+1, 0).getDate(); next.setDate(Math.min(day,last));
+    const day = Number(task.recurrence_day_of_month) || anchor.getDate();
+    const month = anchor.getMonth();
+    do {
+      next.setDate(1); next.setFullYear(next.getFullYear()+interval, month, 1);
+      const last = new Date(next.getFullYear(), month+1, 0).getDate(); next.setDate(Math.min(day,last));
+    } while (next <= completed);
   } else {
     const weekdays = Array.isArray(task.recurrence_weekdays) && task.recurrence_weekdays.length
-      ? task.recurrence_weekdays : [(base.getDay()+6)%7];
-    const start = startOfDay(base);
-    for (let offset=1; offset<=interval*7+7; offset++) {
-      const candidate = new Date(start); candidate.setDate(candidate.getDate()+offset);
-      const weekIndex = Math.floor((candidate - mondayOf(start))/(7*86400000));
-      if (weekIndex % interval === 0 && weekdays.includes((candidate.getDay()+6)%7)) { next.setFullYear(candidate.getFullYear(),candidate.getMonth(),candidate.getDate()); break; }
+      ? task.recurrence_weekdays : [(anchor.getDay()+6)%7];
+    const weekStart = mondayOf(anchor);
+    for (let offset=1; offset<=interval*7*3+14; offset++) {
+      const candidate = new Date(startOfDay(anchor)); candidate.setDate(candidate.getDate()+offset);
+      const weekIndex = Math.floor((mondayOf(candidate)-weekStart)/(7*86400000));
+      if (weekIndex % interval === 0 && weekdays.includes((candidate.getDay()+6)%7) && candidate > completed) {
+        next.setFullYear(candidate.getFullYear(),candidate.getMonth(),candidate.getDate()); break;
+      }
     }
   }
-  next.setHours(base.getHours(),base.getMinutes(),0,0);
+  next.setHours(anchor.getHours(),anchor.getMinutes(),0,0);
+  if (next <= completed) return null;
   return next;
 }
 
@@ -1280,6 +1291,7 @@ function renderTasks(containerId, items) {
     title.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openTaskDetails(task.id);}});main.append(title);
     const badges=document.createElement('div');badges.className='task-date-badges';
     if(task.available_from){const b=document.createElement('span');b.className='date-badge';const d=parseLocalDate(task.available_from);b.textContent='Desde '+(d?d.toLocaleDateString('es-ES'):String(task.available_from).slice(0,10));badges.append(b);}
+    if(task.scheduled_at){const b=document.createElement('span');b.className='date-badge';b.textContent='Ejecución '+new Date(task.scheduled_at).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'});badges.append(b);}
     if(task.due_at){const b=document.createElement('span');b.className='date-badge due';const d=parseLocalDate(task.due_at);b.textContent='Límite '+(d?d.toLocaleDateString('es-ES'):String(task.due_at).slice(0,10));badges.append(b);}
     if(task.reminder_at){const b=document.createElement('span');b.className='date-badge reminder';b.textContent='Aviso '+new Date(task.reminder_at).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'});badges.append(b);}
     if(badges.childElementCount)main.append(badges);row.append(main);
@@ -1324,6 +1336,18 @@ async function moveTaskToCalendarDate(taskId, dateString) {
 function renderAgenda() {
   const root=$('agendaCalendarGrid'); if(!root)return;
   root.innerHTML='';
+  const unscheduledRoot=$('calendarUnscheduled');
+  if(unscheduledRoot){
+    unscheduledRoot.innerHTML='';
+    const unplanned=tasks.filter(t=>t.kind==='action' && ['active','scheduled','waiting'].includes(t.status) && !t.scheduled_at);
+    if(unplanned.length){
+      const panel=document.createElement('div');panel.className='calendar-unscheduled';
+      const heading=document.createElement('strong');heading.textContent='Acciones sin hora prevista · arrastra al calendario';panel.append(heading);
+      const list=document.createElement('div');list.className='calendar-unscheduled-list';
+      unplanned.forEach(task=>{const chip=document.createElement('button');chip.type='button';chip.className='calendar-unscheduled-item';chip.textContent=task.title||'Sin título';chip.draggable=true;chip.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',task.id);e.dataTransfer.effectAllowed='move';});chip.addEventListener('dblclick',()=>openTaskDetails(task.id));chip.addEventListener('click',()=>openTaskDetails(task.id));list.append(chip);});
+      panel.append(list);unscheduledRoot.append(panel);
+    }
+  }
   const mode=actionViewMode==='list'?'week':actionViewMode;
   let start,end;
   if(mode==='day'){start=startOfDay(agendaDate);end=new Date(start);end.setDate(end.getDate()+1);$('agendaLabel').textContent=start.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long',year:'numeric'});}
@@ -1343,7 +1367,7 @@ function renderAgenda() {
     dayTasks.forEach(task=>{
       const isDue=task.due_at&&String(task.due_at).slice(0,10)===key&&(!task.scheduled_at||String(task.scheduled_at).slice(0,10)!==key);
       const event=document.createElement('button');event.type='button';event.className='calendar-event'+(isDue?' due-event':'');event.textContent=(task.scheduled_at?'◷ '+new Date(task.scheduled_at).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})+' ':'')+(isDue?'Límite: ':'')+(task.title||'Sin título');event.title=(task.scheduled_at?'Prevista: '+new Date(task.scheduled_at).toLocaleString('es-ES')+' · ':'')+(task.due_at?'Límite: '+String(task.due_at).slice(0,10):'');
-      event.draggable=!!task.scheduled_at;event.addEventListener('dblclick',()=>openTaskDetails(task.id));event.addEventListener('click',()=>openTaskDetails(task.id));
+      event.draggable=task.kind==='action' && ['active','scheduled','waiting'].includes(task.status);event.addEventListener('dblclick',()=>openTaskDetails(task.id));event.addEventListener('click',()=>openTaskDetails(task.id));
       if(event.draggable)event.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',task.id);e.dataTransfer.effectAllowed='move';});
       cell.append(event);
     });
