@@ -2034,11 +2034,11 @@ $('generateTasksPdf').addEventListener('click',generateTasksPdf);
 [
   ['actionContextFilter','context'],['actionProjectFilter','project'],
   ['actionStatusFilter','status'],['actionDateFilter','date']
-].forEach(([id,key])=>$(id).addEventListener('change',e=>{actionFilters[key]=selectedValues(e.target);renderActionTasks();}));
-$('actionSort').addEventListener('change',e=>{actionFilters.sort=e.target.value;renderActionTasks();});
+].forEach(([id,key])=>$(id).addEventListener('change',e=>{actionFilters[key]=selectedValues(e.target);renderActionTasks();if(actionViewMode!=='list')renderAgenda();}));
+$('actionSort').addEventListener('change',e=>{actionFilters.sort=e.target.value;renderActionTasks();if(actionViewMode!=='list')renderAgenda();});
 $('clearActionFilters').addEventListener('click',()=>{
   actionFilters={context:[],project:[],status:[],date:[],sort:'date'};
-  populateActionFilters();renderActionTasks();
+  populateActionFilters();renderActionTasks();if(actionViewMode!=='list')renderAgenda();
 });
 
 /* BÚSQUEDA GLOBAL DE TAREAS */
