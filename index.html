@@ -515,6 +515,7 @@ const WEEKLY_PHASES = [
 ];
 
 let agendaDate = new Date();
+const movingCalendarTasks = new Set();
 let actionViewMode = ['list','day','week','month'].includes(localStorage.getItem('miGtdActionViewMode')) ? localStorage.getItem('miGtdActionViewMode') : 'list';
 let actionFilters = {context:[],project:[],status:[],date:[],sort:'date'};
 let globalSearchFilters = {status:[],project:[],context:[],date:[]};
@@ -1315,7 +1316,10 @@ function renderTasks(containerId, items) {
 
 /* AGENDA INTEGRADA EN PRÓXIMAS ACCIONES */
 function calendarTaskDate(task) {
-  return task.scheduled_at || task.due_at || task.available_from || null;
+  if(task.scheduled_at){const d=new Date(task.scheduled_at);return Number.isNaN(d.getTime())?null:localDateString(d);}
+  if(task.available_from)return String(task.available_from).slice(0,10);
+  if(task.due_at)return String(task.due_at).slice(0,10);
+  return null;
 }
 function changeActionView(mode) {
   actionViewMode=mode; localStorage.setItem('miGtdActionViewMode',mode);
@@ -1326,12 +1330,23 @@ function changeActionView(mode) {
   if(mode!=='list')renderAgenda();
 }
 async function moveTaskToCalendarDate(taskId, dateString) {
+  if(!taskId || movingCalendarTasks.has(taskId))return;
   const task=tasks.find(t=>t.id===taskId); if(!task)return;
   const old=task.scheduled_at?new Date(task.scheduled_at):null;
+  if(old && !Number.isNaN(old.getTime()) && localDateString(old)===dateString)return;
   const next=new Date(dateString+'T00:00:00');
-  if(old){next.setHours(old.getHours(),old.getMinutes(),0,0);}
-  const {error}=await supabase.from('tasks').update({scheduled_at:next.toISOString(),updated_at:new Date().toISOString()}).eq('id',taskId).eq('workspace_id',workspaceId);
-  if(error){errorMessage(error);return;} await loadAll();
+  if(old && !Number.isNaN(old.getTime()))next.setHours(old.getHours(),old.getMinutes(),0,0);
+  else next.setHours(9,0,0,0);
+  movingCalendarTasks.add(taskId);
+  try {
+    const {data,error}=await supabase.from('tasks')
+      .update({scheduled_at:next.toISOString(),updated_at:new Date().toISOString()})
+      .eq('id',taskId).eq('workspace_id',workspaceId).select('id').maybeSingle();
+    if(error)throw error;
+    if(!data)throw new Error('No se ha podido actualizar la tarea. Comprueba que sigue disponible y vuelve a intentarlo.');
+    await loadAll();
+  } catch(error) { errorMessage(error); }
+  finally { movingCalendarTasks.delete(taskId); }
 }
 function renderAgenda() {
   const root=$('agendaCalendarGrid'); if(!root)return;
@@ -1351,7 +1366,7 @@ function renderAgenda() {
       const panel=document.createElement('div');panel.className='calendar-unscheduled';
       const heading=document.createElement('strong');heading.textContent='Acciones sin hora prevista · arrastra al calendario';panel.append(heading);
       const list=document.createElement('div');list.className='calendar-unscheduled-list';
-      unplanned.forEach(task=>{const chip=document.createElement('button');chip.type='button';chip.className='calendar-unscheduled-item';chip.textContent=task.title||'Sin título';chip.draggable=true;chip.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',task.id);e.dataTransfer.effectAllowed='move';});chip.addEventListener('dblclick',()=>openTaskDetails(task.id));chip.addEventListener('keydown',e=>{if(e.key==='Enter')openTaskDetails(task.id);});list.append(chip);});
+      unplanned.forEach(task=>{const chip=document.createElement('button');chip.type='button';chip.className='calendar-unscheduled-item';chip.textContent=task.title||'Sin título';chip.draggable=true;chip.addEventListener('dragstart',e=>{e.dataTransfer.setData('application/x-mi-gtd-task',task.id);e.dataTransfer.setData('text/plain',task.id);e.dataTransfer.effectAllowed='move';});chip.addEventListener('dblclick',()=>openTaskDetails(task.id));chip.addEventListener('keydown',e=>{if(e.key==='Enter')openTaskDetails(task.id);});list.append(chip);});
       panel.append(list);unscheduledRoot.append(panel);
     }
   }
@@ -1368,19 +1383,21 @@ function renderAgenda() {
     if(localDateString(day)===localDateString(new Date()))cell.classList.add('is-today');
     if(mode==='month'&&day.getMonth()!==agendaDate.getMonth())cell.classList.add('is-outside');
     const number=document.createElement('div');number.className='calendar-day-number';number.textContent=mode==='day'?key:day.getDate();cell.append(number);
-    const dayTasks=active.filter(t=>[t.scheduled_at,t.due_at,t.available_from].some(v=>v&&String(v).slice(0,10)===key));
-    dayTasks.sort((a,b)=>(a.scheduled_at||a.due_at||a.available_from||'').localeCompare(b.scheduled_at||b.due_at||b.available_from||''));
+    const dayTasks=active.filter(t=>calendarTaskDate(t)===key);
+    dayTasks.sort((a,b)=>(a.scheduled_at||a.available_from||a.due_at||'').localeCompare(b.scheduled_at||b.available_from||b.due_at||''));
     dayTasks.forEach(task=>{
-      const isDue=task.due_at&&String(task.due_at).slice(0,10)===key&&(!task.scheduled_at||String(task.scheduled_at).slice(0,10)!==key);
-      const event=document.createElement('button');event.type='button';event.className='calendar-event'+(isDue?' due-event':'');event.textContent=(task.scheduled_at?'◷ '+new Date(task.scheduled_at).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})+' ':'')+(isDue?'Límite: ':'')+(task.title||'Sin título');event.title=(task.scheduled_at?'Prevista: '+new Date(task.scheduled_at).toLocaleString('es-ES')+' · ':'')+(task.due_at?'Límite: '+String(task.due_at).slice(0,10):'');
+      const isDue=!task.scheduled_at&&!task.available_from&&!!task.due_at;
+      const dueDate=task.due_at?String(task.due_at).slice(0,10):'';
+      const dueLabel=dueDate&&dueDate!==key?' · Límite '+new Date(dueDate+'T00:00:00').toLocaleDateString('es-ES'):'';
+      const event=document.createElement('button');event.type='button';event.className='calendar-event'+(isDue?' due-event':'');event.textContent=(task.scheduled_at?'◷ '+new Date(task.scheduled_at).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})+' ':'')+(isDue?'Límite: ':'')+(task.title||'Sin título')+dueLabel;event.title=(task.scheduled_at?'Prevista: '+new Date(task.scheduled_at).toLocaleString('es-ES')+' · ':'')+(dueDate?'Límite: '+dueDate:'');
       event.draggable=(task.kind==='action' || task.kind==='waiting_for') && ['active','scheduled','waiting'].includes(task.status);event.addEventListener('dblclick',()=>openTaskDetails(task.id));event.addEventListener('keydown',e=>{if(e.key==='Enter')openTaskDetails(task.id);});
-      if(event.draggable)event.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',task.id);e.dataTransfer.effectAllowed='move';});
+      if(event.draggable)event.addEventListener('dragstart',e=>{e.dataTransfer.setData('application/x-mi-gtd-task',task.id);e.dataTransfer.setData('text/plain',task.id);e.dataTransfer.effectAllowed='move';});
       cell.append(event);
     });
     if(!dayTasks.length){const empty=document.createElement('div');empty.className='calendar-empty';empty.textContent='—';cell.append(empty);}
     cell.addEventListener('dragover',e=>{e.preventDefault();cell.classList.add('is-drop-target');});
     cell.addEventListener('dragleave',()=>cell.classList.remove('is-drop-target'));
-    cell.addEventListener('drop',e=>{e.preventDefault();cell.classList.remove('is-drop-target');const id=e.dataTransfer.getData('text/plain');if(id)moveTaskToCalendarDate(id,key);});
+    cell.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();cell.classList.remove('is-drop-target');const id=e.dataTransfer.getData('application/x-mi-gtd-task')||e.dataTransfer.getData('text/plain');if(id&&!movingCalendarTasks.has(id))moveTaskToCalendarDate(id,key);});
     grid.append(cell);
   });
   root.append(grid);
