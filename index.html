@@ -1346,7 +1346,7 @@ function renderAgenda() {
   const unscheduledRoot=$('calendarUnscheduled');
   if(unscheduledRoot){
     unscheduledRoot.innerHTML='';
-    const unplanned=tasks.filter(t=>(t.kind==='action' || t.kind==='waiting_for') && ['active','scheduled','waiting'].includes(t.status) && !t.scheduled_at);
+    const unplanned=active.filter(t=>!t.scheduled_at);
     if(unplanned.length){
       const panel=document.createElement('div');panel.className='calendar-unscheduled';
       const heading=document.createElement('strong');heading.textContent='Acciones sin hora prevista · arrastra al calendario';panel.append(heading);
