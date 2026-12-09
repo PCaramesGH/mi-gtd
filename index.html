@@ -31,6 +31,9 @@ form{display:flex;gap:8px;flex-wrap:wrap}
 form input{flex:1}
 .hidden{display:none!important}
 .account-toolbar{display:flex;align-items:center;gap:7px;flex-shrink:0}
+/* Preferencias locales de presentación */
+body.ui-compact{padding:9px;font-size:13px}body.ui-compact section{padding:13px;margin-bottom:9px}body.ui-compact .task{padding:6px 7px;margin:4px 0}body.ui-compact .item{padding:6px 0}body.ui-compact .weekly-phase{padding:9px;margin:7px 0}body.ui-large-text{font-size:17px}body.ui-large-text button,body.ui-large-text input,body.ui-large-text select,body.ui-large-text textarea{font-size:1rem}body.ui-high-contrast{color:#101828}body.ui-high-contrast .small,body.ui-high-contrast .task-meta,body.ui-high-contrast label{color:#344054}body.ui-high-contrast section,body.ui-high-contrast .task,body.ui-high-contrast .item{border-color:#98a2b3}
+.preferences-help{font-size:12px;color:#667085;line-height:1.55}.preferences-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
 .account-modal{position:fixed;inset:0;z-index:1300;background:#10182899;display:flex;align-items:center;justify-content:center;padding:14px}
 .account-modal-panel{width:min(720px,100%);max-height:90vh;overflow:auto;background:#fff;border-radius:14px;padding:18px;box-shadow:0 16px 50px #10182840}
 .account-modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
@@ -226,7 +229,7 @@ h3{font-size:15px;color:#526b99}
 <header>
 <div class="header-brand"><h1>Mi GTD</h1></div>
 <p class="header-tagline">Tu Sistema Personal de Organización</p>
-<span class="header-version" id="appVersion">Versión 0.9.5</span>
+<span class="header-version" id="appVersion">Versión 0.9.6</span>
 </header>
 
 <main>
@@ -269,6 +272,7 @@ h3{font-size:15px;color:#526b99}
 <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
 <strong id="userEmail"></strong>
 <div class="account-toolbar" aria-label="Herramientas de cuenta">
+<button id="openPreferencesModal" class="secondary icon-button" type="button" title="Preferencias de visualización" aria-label="Preferencias de visualización"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.7 2.94-.08-.02a1.7 1.7 0 0 0-1.7.7l-.04.07h-3.4l-.04-.07a1.7 1.7 0 0 0-1.7-.7l-.08.02-1.7-2.94.06-.06A1.7 1.7 0 0 0 9.4 15l-.08-.04v-3.4l.08-.04a1.7 1.7 0 0 0 .34-1.88l-.06-.06 1.7-2.94.08.02a1.7 1.7 0 0 0 1.7-.7l.04-.07h3.4l.04.07a1.7 1.7 0 0 0 1.7.7l.08-.02 1.7 2.94-.06.06A1.7 1.7 0 0 0 19.4 11l.08.04v3.4z"/></svg></button>
 <button id="openBackupModal" class="secondary icon-button" type="button" title="Copias de seguridad" aria-label="Copias de seguridad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg></button>
 <button id="openUserManagementModal" class="secondary icon-button" type="button" title="Gestión de usuario" aria-label="Gestión de usuario"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="8" r="4"/></svg></button>
 <button id="logout" class="secondary icon-button" title="Cerrar sesión" aria-label="Cerrar sesión"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg></button>
@@ -475,6 +479,22 @@ h3{font-size:15px;color:#526b99}
 </div>
 </div>
 
+<div id="preferencesModal" class="account-modal hidden" role="dialog" aria-modal="true" aria-labelledby="preferencesModalTitle">
+  <div class="account-modal-panel" style="width:min(560px,100%)">
+    <div class="account-modal-head"><h2 id="preferencesModalTitle">Preferencias de visualización</h2><button type="button" id="closePreferencesModal" class="secondary icon-button" aria-label="Cerrar">✕</button></div>
+    <p class="small">Estas preferencias se guardan en este dispositivo y no modifican tus datos ni la configuración de Supabase.</p>
+    <div class="preferences-grid">
+      <div class="field"><label for="uiDensity">Densidad de pantalla</label><select id="uiDensity"><option value="comfortable">Cómoda</option><option value="compact">Compacta</option></select></div>
+      <div class="field"><label for="uiTextSize">Tamaño del texto</label><select id="uiTextSize"><option value="standard">Estándar</option><option value="large">Grande</option></select></div>
+      <div class="field"><label for="uiContrast">Contraste</label><select id="uiContrast"><option value="standard">Estándar</option><option value="high">Alto</option></select></div>
+    </div>
+    <p class="preferences-help">Los cambios se aplican al instante. Puedes volver a los valores originales seleccionando Cómoda, Estándar y Estándar.</p>
+    <div class="weekly-toolbar"><button type="button" id="resetUiPreferences" class="secondary">Restablecer preferencias</button></div>
+    <hr style="border:0;border-top:1px solid #e8edf5;margin:16px 0">
+    <h3>Atajos de teclado</h3>
+    <p class="preferences-help"><strong>Ctrl + K</strong>: ir a la búsqueda global. <strong>Ctrl + Alt + N</strong>: ir a la Bandeja y situar el cursor en Capturar tarea. <strong>Esc</strong>: cerrar esta ventana.</p>
+  </div>
+</div>
 
 </div>
 </main>
@@ -2172,11 +2192,57 @@ function openAccountModal(id) {
 }
 function closeAccountModal(id) {
   $(id).classList.add('hidden');
-  if ($('backupModal').classList.contains('hidden') && $('userManagementModal').classList.contains('hidden')) {
+  if ($('backupModal').classList.contains('hidden') && $('userManagementModal').classList.contains('hidden') && $('preferencesModal').classList.contains('hidden')) {
     document.body.style.overflow = '';
   }
 }
 $('openBackupModal').addEventListener('click', () => openAccountModal('backupModal'));
+$('openPreferencesModal').addEventListener('click', () => openAccountModal('preferencesModal'));
+$('closePreferencesModal').addEventListener('click', () => closeAccountModal('preferencesModal'));
+$('preferencesModal').addEventListener('click', e => { if (e.target === $('preferencesModal')) closeAccountModal('preferencesModal'); });
+const UI_PREFS_KEY = 'miGtdUiPreferences';
+function readUiPreferences() {
+  try { return { density:'comfortable', textSize:'standard', contrast:'standard', ...(JSON.parse(localStorage.getItem(UI_PREFS_KEY) || '{}')) }; }
+  catch { return { density:'comfortable', textSize:'standard', contrast:'standard' }; }
+}
+function applyUiPreferences() {
+  const prefs = readUiPreferences();
+  document.body.classList.toggle('ui-compact', prefs.density === 'compact');
+  document.body.classList.toggle('ui-large-text', prefs.textSize === 'large');
+  document.body.classList.toggle('ui-high-contrast', prefs.contrast === 'high');
+  if ($('uiDensity')) $('uiDensity').value = prefs.density;
+  if ($('uiTextSize')) $('uiTextSize').value = prefs.textSize;
+  if ($('uiContrast')) $('uiContrast').value = prefs.contrast;
+}
+function saveUiPreference(key, value) {
+  const prefs = readUiPreferences(); prefs[key] = value;
+  localStorage.setItem(UI_PREFS_KEY, JSON.stringify(prefs)); applyUiPreferences();
+}
+$('uiDensity').addEventListener('change', e => saveUiPreference('density', e.target.value));
+$('uiTextSize').addEventListener('change', e => saveUiPreference('textSize', e.target.value));
+$('uiContrast').addEventListener('change', e => saveUiPreference('contrast', e.target.value));
+$('resetUiPreferences').addEventListener('click', () => {
+  localStorage.removeItem(UI_PREFS_KEY); applyUiPreferences();
+});
+applyUiPreferences();
+
+document.addEventListener('keydown', e => {
+  const target = e.target;
+  const editing = target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+  if (e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'k') {
+    e.preventDefault(); $('globalTaskSearch').focus(); $('globalTaskSearch').select();
+    return;
+  }
+  if (e.ctrlKey && e.altKey && e.key.toLowerCase() === 'n' && !editing) {
+    e.preventDefault();
+    const inboxButton = document.querySelector('[data-view="inbox"]');
+    if (inboxButton) inboxButton.click();
+    $('captureTitle').focus();
+    return;
+  }
+  if (e.key === 'Escape' && !$('preferencesModal').classList.contains('hidden')) closeAccountModal('preferencesModal');
+});
+
 $('openUserManagementModal').addEventListener('click', () => openAccountModal('userManagementModal'));
 $('closeBackupModal').addEventListener('click', () => closeAccountModal('backupModal'));
 $('closeUserManagementModal').addEventListener('click', () => closeAccountModal('userManagementModal'));
