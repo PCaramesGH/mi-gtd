@@ -97,7 +97,7 @@ h3{font-size:15px;color:#526b99}
 .agenda-controls{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 .agenda-controls select{width:auto;flex:1;min-width:140px}
 .date-editor{max-width:280px;margin-top:8px}
-.project-card{border:1px solid #dfe7f4;border-radius:10px;margin:9px 0;overflow:hidden}.project-heading{display:flex;align-items:stretch;gap:6px;padding:6px;background:#edf3ff}.project-heading .project-toggle{flex:1;min-width:0}.project-heading .icon-button{align-self:center;flex:0 0 36px}
+.project-card{border:1px solid #dfe7f4;border-radius:10px;margin:9px 0;overflow:hidden}.project-heading{display:flex;align-items:center;gap:6px;padding:6px;background:#edf3ff}.project-heading .project-toggle{flex:1 1 auto;min-width:0}.project-heading>.icon-button{align-self:center;flex:0 0 36px;margin:0}
 .project-toggle{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;background:#edf3ff;color:#294575;padding:12px;font-weight:600}
 .project-details{padding:10px 12px;background:#fff}
 .project-count{font-size:12px;color:#64748b;font-weight:400}
@@ -226,7 +226,7 @@ h3{font-size:15px;color:#526b99}
 <header>
 <div class="header-brand"><h1>Mi GTD</h1></div>
 <p class="header-tagline">Tu Sistema Personal de Organización</p>
-<span class="header-version" id="appVersion">Versión 0.9.4</span>
+<span class="header-version" id="appVersion">Versión 0.9.5</span>
 </header>
 
 <main>
@@ -1148,13 +1148,7 @@ function addActionQuickControls(row, task) {
     });controls.append(postpone);
 
     const waiting=document.createElement('button');waiting.type='button';waiting.className='secondary';waiting.textContent='En espera';
-    waiting.addEventListener('click',async()=>{
-      const person=prompt('¿De quién o de qué estás esperando respuesta?','');
-      if(person===null)return;
-      waiting.disabled=true;
-      const {error}=await supabase.from('tasks').update({status:'waiting',waiting_for:person.trim()||null,updated_at:new Date().toISOString()}).eq('id',task.id).eq('workspace_id',workspaceId);
-      waiting.disabled=false;if(error){errorMessage(error);return;}clearMessage();await loadAll();
-    });controls.append(waiting);
+    waiting.addEventListener('click',()=>showInboxWaitingPicker(task,row,waiting));controls.append(waiting);
   } else {
     const resume=document.createElement('button');resume.type='button';resume.className='secondary';resume.textContent='Reactivar';
     resume.addEventListener('click',async()=>{
@@ -1291,6 +1285,21 @@ async function completeTaskAndRepeat(task) {
   await loadAll();
 }
 
+async function showInboxWaitingPicker(task,row,trigger) {
+  if(row.querySelector('.inbox-waiting-picker')){row.querySelector('.inbox-waiting-picker').remove();return;}
+  const picker=document.createElement('div');picker.className='inbox-waiting-picker';picker.style.cssText='display:flex;gap:7px;flex-wrap:wrap;margin-top:8px;align-items:center';
+  const select=document.createElement('select');select.setAttribute('aria-label','Seleccionar persona o elemento en espera');select.style.maxWidth='320px';
+  const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Selecciona de quién estás esperando';select.append(placeholder);
+  [...new Set(tasks.filter(t=>t.status==='waiting'&&t.waiting_for?.trim()).map(t=>t.waiting_for.trim()))].sort((a,b)=>a.localeCompare(b,'es')).forEach(person=>{const option=document.createElement('option');option.value=person;option.textContent=person;select.append(option);});
+  const create=document.createElement('option');create.value='__create__';create.textContent='＋ Añadir una persona nueva…';select.append(create);
+  const cancel=document.createElement('button');cancel.type='button';cancel.className='secondary';cancel.textContent='Cancelar';cancel.addEventListener('click',()=>picker.remove());
+  select.addEventListener('change',async()=>{let person=select.value;if(!person)return;if(person==='__create__'){person=prompt('Nombre de la persona o elemento del que estás esperando:','');if(person===null||!person.trim()){select.value='';return;}person=person.trim();}
+    select.disabled=true;trigger.disabled=true;
+    const {error}=await supabase.from('tasks').update({kind:'waiting_for',status:'waiting',waiting_for:person,updated_at:new Date().toISOString()}).eq('id',task.id).eq('workspace_id',workspaceId);
+    if(error){errorMessage(error);select.disabled=false;trigger.disabled=false;return;}await loadAll();});
+  picker.append(select,cancel);row.append(picker);select.focus();
+}
+
 async function showInboxProjectPicker(task,row,trigger) {
   if(row.querySelector('.inbox-project-picker')){row.querySelector('.inbox-project-picker').remove();return;}
   const picker=document.createElement('div');picker.className='inbox-project-picker';picker.style.cssText='display:flex;gap:7px;flex-wrap:wrap;margin-top:8px;align-items:center';
@@ -1334,7 +1343,7 @@ function renderTasks(containerId, items) {
     if(containerId==='inboxTasks'){
       const quick=document.createElement('div');quick.className='inbox-process-controls';
       const choices=[['Próxima acción',{kind:'action',status:'active'}],['En espera',{kind:'waiting_for',status:'waiting'}],['Algún día',{kind:'someday_maybe',status:'active'}]];
-      choices.forEach(([label,updates])=>{const btn=document.createElement('button');btn.type='button';btn.className='secondary';btn.textContent=label;btn.addEventListener('click',async()=>{let waitingFor=null;if(updates.status==='waiting'){waitingFor=prompt('¿De quién estás esperando respuesta o una acción?','');if(waitingFor===null)return;waitingFor=waitingFor.trim();if(!waitingFor){alert('Indica quién es el responsable de esta espera.');return;}}btn.disabled=true;const {error}=await supabase.from('tasks').update({...updates,waiting_for:updates.status==='waiting'?waitingFor:null,updated_at:new Date().toISOString()}).eq('id',task.id).eq('workspace_id',workspaceId);btn.disabled=false;if(error){errorMessage(error);return;}await loadAll();});quick.append(btn);});
+      choices.forEach(([label,updates])=>{const btn=document.createElement('button');btn.type='button';btn.className='secondary';btn.textContent=label;btn.addEventListener('click',async()=>{if(updates.status==='waiting'){showInboxWaitingPicker(task,row,btn);return;}btn.disabled=true;const {error}=await supabase.from('tasks').update({...updates,waiting_for:null,updated_at:new Date().toISOString()}).eq('id',task.id).eq('workspace_id',workspaceId);btn.disabled=false;if(error){errorMessage(error);return;}await loadAll();});quick.append(btn);});
       const projectBtn=document.createElement('button');projectBtn.type='button';projectBtn.className='secondary';projectBtn.textContent='Asignar a proyecto';projectBtn.addEventListener('click',()=>showInboxProjectPicker(task,row,projectBtn));quick.append(projectBtn);row.append(quick);;
     }
     container.append(row);
@@ -1441,7 +1450,11 @@ function renderWaitingTasks() {
   waiting.forEach(task=>{const person=(task.waiting_for||'').trim()||'Sin responsable indicado';if(!groups.has(person))groups.set(person,[]);groups.get(person).push(task);});
   [...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0],'es')).forEach(([person,items],index)=>{
     const section=document.createElement('section');section.className='action-group';
-    const heading=document.createElement('h3');const label=document.createElement('span');label.textContent=person;const count=document.createElement('span');count.textContent=String(items.length);heading.append(label,count);
+    const heading=document.createElement('h3');heading.style.cssText='display:flex;align-items:center;gap:8px;justify-content:space-between';
+    const label=document.createElement('span');label.textContent=person;label.style.flex='1';
+    const count=document.createElement('span');count.textContent=String(items.length);
+    const edit=iconButton('edit','Cambiar nombre de esta espera','secondary',async()=>{const next=prompt('Nuevo nombre para esta espera:',person==='Sin responsable indicado'?'':person);if(next===null)return;const clean=next.trim();if(!clean){alert('El nombre no puede estar vacío.');return;}if(clean===person)return;const {error}=await supabase.from('tasks').update({waiting_for:clean,updated_at:new Date().toISOString()}).eq('workspace_id',workspaceId).eq('status','waiting').eq('waiting_for',person);if(error){errorMessage(error);return;}await loadAll();if(currentView==='waiting')renderWaitingTasks();});
+    heading.append(label,count,edit);
     const body=document.createElement('div');body.className='action-group-body';body.id='waiting-group-'+index;
     section.append(heading,body);root.append(section);renderTasks(body.id,items);
   });
