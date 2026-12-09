@@ -11,7 +11,10 @@
 <style>
 *{box-sizing:border-box}
 body{font-family:Arial,sans-serif;background:#f2f5fb;color:#202b42;margin:0;padding:15px}
-header{background:#fff;color:#344563;padding:8px 12px;border:1px solid #e5eaf3;border-radius:10px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{background:#fff;color:#344563;padding:8px 12px;border:1px solid #e5eaf3;border-radius:10px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px}
+.header-brand{justify-self:start}
+.header-tagline{justify-self:center;text-align:center;color:#64748b;font-size:12px;margin:0}
+.header-version{justify-self:end;color:#64748b;font-size:11px;white-space:nowrap}
 header h1{color:#294575}
 header p{color:#64748b}
 header h1{font-size:19px;margin:0;font-weight:650}
@@ -34,6 +37,7 @@ form input{flex:1}
 .account-modal-head h2{margin:0}
 .account-modal-panel section{margin:0;box-shadow:none;padding:0;border:0}
 @media(max-width:500px){.account-modal-panel{padding:14px}.account-toolbar{gap:5px}}
+@media(max-width:520px){header{grid-template-columns:1fr auto;gap:5px 8px}.header-tagline{grid-column:1/-1;grid-row:2;justify-self:center;order:3}.header-version{font-size:10px}}
 
 .secondary{background:#eef2f7;color:#475467;border-color:#d5dce7}
 .green{background:#16804a;color:#fff}
@@ -200,6 +204,7 @@ h3{font-size:15px;color:#526b99}
 .calendar-event{display:block;width:100%;margin:3px 0;padding:5px 6px;border-radius:6px;background:#eaf1ff;color:#294575;text-align:left;font-size:11px;white-space:normal;overflow-wrap:anywhere;cursor:grab}
 .calendar-event.due-event{background:#fff0e8;color:#a54708;border-left:3px solid #e58a25}
 .calendar-event:active{cursor:grabbing}
+.calendar-event.is-dragging,.calendar-unscheduled-item.is-dragging{visibility:hidden}
 .calendar-weekday{font-size:11px;text-align:center;color:#667085;font-weight:700;padding:5px 0}
 .calendar-day-view{display:grid;grid-template-columns:1fr;gap:7px}
 .calendar-day-view .calendar-day{min-height:160px}
@@ -219,8 +224,9 @@ h3{font-size:15px;color:#526b99}
 <body>
 
 <header>
-<h1>Mi GTD</h1>
-<p>Tu sistema personal de organización</p>
+<div class="header-brand"><h1>Mi GTD</h1></div>
+<p class="header-tagline">Tu Sistema Personal de Organización</p>
+<span class="header-version" id="appVersion">Versión 0.9.2</span>
 </header>
 
 <main>
@@ -476,7 +482,7 @@ h3{font-size:15px;color:#526b99}
 </div>
 
 <div id="taskDetailOverlay" class="task-detail-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="taskDetailHeading"><div class="task-detail-panel"><div class="task-detail-head"><h2 id="taskDetailHeading">Detalles de la tarea</h2><button type="button" id="closeTaskDetail" class="secondary" aria-label="Cerrar">✕</button></div><form id="taskDetailForm"><div class="task-detail-form"><div class="field full"><label for="detailTitle">Título</label><input id="detailTitle" required maxlength="250"></div><div class="field full"><label for="detailNotes">Más detalles / descripción</label><textarea id="detailNotes" placeholder="Describe qué hay que hacer, información útil, enlaces, pasos..."></textarea></div><div class="field"><label for="detailKind">Tipo</label><select id="detailKind"><option value="action">Próxima acción</option><option value="waiting_for">Pendiente de otra persona</option><option value="someday_maybe">Algún día / Tal vez</option><option value="reference">Referencia</option></select></div><div class="field"><label for="detailStatus">Estado</label><select id="detailStatus"><option value="inbox">Bandeja</option><option value="active">Activa</option><option value="scheduled">Programada</option><option value="waiting">En espera</option><option value="completed">Realizada</option><option value="archived">Archivada</option></select></div><div class="field"><label for="detailProject">Proyecto</label><select id="detailProject"></select></div><div class="field"><label for="detailArea">Área</label><select id="detailArea"></select></div><div class="field"><label for="detailContext">Contexto</label><select id="detailContext"></select></div><div class="field"><label for="detailWaiting">Esperando a</label><input id="detailWaiting" placeholder="Persona o elemento del que dependes"></div><div class="field"><label for="detailScheduled">Fecha disponible desde</label><input id="detailScheduled" type="date"></div><div class="field"><label for="detailDue">Fecha límite</label><input id="detailDue" type="date"></div><div class="field full"><label for="detailExecution">Fecha y hora prevista de ejecución (agenda)</label><input id="detailExecution" type="datetime-local"></div><div class="field full"><label for="detailReminder">Recordarme el (fecha y hora)</label><input id="detailReminder" type="datetime-local"></div>
-<div class="recurrence-panel"><label style="display:flex;align-items:center;gap:8px;font-weight:700"><input id="detailRecurrenceEnabled" type="checkbox" style="width:auto"> Repetir esta tarea automáticamente</label><div id="recurrenceOptions" class="grid hidden"><div class="field"><label for="detailRecurrenceFrequency">Frecuencia</label><select id="detailRecurrenceFrequency"><option value="daily">Diaria</option><option value="weekly">Semanal</option><option value="monthly">Mensual</option><option value="yearly">Anual</option></select></div><div class="field"><label for="detailRecurrenceInterval">Cada cuántos periodos</label><input id="detailRecurrenceInterval" type="number" min="1" max="365" value="1"></div><div class="field"><label for="detailRecurrenceAnchor">Calcular siguiente repetición desde</label><select id="detailRecurrenceAnchor"><option value="scheduled">Fecha prevista de ejecución</option><option value="completed">Fecha real de finalización</option></select></div><div class="field"><label for="detailRecurrenceDay">Día del mes (opcional)</label><input id="detailRecurrenceDay" type="number" min="1" max="31" placeholder="Usar el día de la fecha base"></div><div class="field full"><label>Días de la semana (solo para frecuencia semanal)</label><div class="recurrence-weekdays"><label><input type="checkbox" name="recurrenceWeekday" value="0">Lun</label><label><input type="checkbox" name="recurrenceWeekday" value="1">Mar</label><label><input type="checkbox" name="recurrenceWeekday" value="2">Mié</label><label><input type="checkbox" name="recurrenceWeekday" value="3">Jue</label><label><input type="checkbox" name="recurrenceWeekday" value="4">Vie</label><label><input type="checkbox" name="recurrenceWeekday" value="5">Sáb</label><label><input type="checkbox" name="recurrenceWeekday" value="6">Dom</label></div></div></div><p class="small">Al completar una tarea recurrente, se creará la siguiente ocurrencia. Las tareas anteriores permanecerán en el historial.</p></div></div><div class="task-detail-footer"><button type="button" id="cancelTaskDetail" class="secondary">Cancelar</button><button type="submit">Guardar tarea</button></div></form></div></div>
+<div class="recurrence-panel"><label style="display:flex;align-items:center;gap:8px;font-weight:700"><input id="detailRecurrenceEnabled" type="checkbox" style="width:auto"> Repetir esta tarea automáticamente</label><div id="recurrenceOptions" class="grid hidden"><div class="field"><label for="detailRecurrenceFrequency">Frecuencia</label><select id="detailRecurrenceFrequency"><option value="daily">Diaria</option><option value="weekly">Semanal</option><option value="monthly">Mensual</option><option value="yearly">Anual</option></select></div><div class="field"><label for="detailRecurrenceInterval">Cada cuántos periodos</label><input id="detailRecurrenceInterval" type="number" min="1" max="365" value="1"></div><div class="field"><label for="detailRecurrenceAnchor">Calcular siguiente repetición desde</label><select id="detailRecurrenceAnchor"><option value="scheduled">Fecha prevista de ejecución</option><option value="completed">Fecha real de finalización</option></select></div><div class="field"><label for="detailRecurrenceDay">Día del mes (opcional)</label><input id="detailRecurrenceDay" type="number" min="1" max="31" placeholder="Usar el día de la fecha base"></div><div class="field full"><label>Días de la semana (solo para frecuencia semanal)</label><div class="recurrence-weekdays"><label><input type="checkbox" name="recurrenceWeekday" value="0">Lun</label><label><input type="checkbox" name="recurrenceWeekday" value="1">Mar</label><label><input type="checkbox" name="recurrenceWeekday" value="2">Mié</label><label><input type="checkbox" name="recurrenceWeekday" value="3">Jue</label><label><input type="checkbox" name="recurrenceWeekday" value="4">Vie</label><label><input type="checkbox" name="recurrenceWeekday" value="5">Sáb</label><label><input type="checkbox" name="recurrenceWeekday" value="6">Dom</label></div></div></div><p class="small">Al completar una tarea recurrente, se creará la siguiente ocurrencia. Las tareas anteriores permanecerán en el historial.</p></div></div><div class="task-detail-footer"><button type="button" id="deleteTaskDetail" class="red">Eliminar tarea</button><span style="flex:1"></span><button type="button" id="cancelTaskDetail" class="secondary">Cancelar</button><button type="submit">Guardar tarea</button></div></form></div></div>
 <script type="module">
 import { createClient } from
 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
@@ -969,6 +975,7 @@ function openTaskDetails(taskId) {
 }
 function closeTaskDetails() { $('taskDetailOverlay').classList.add('hidden'); document.body.style.overflow = ''; }
 $('closeTaskDetail').addEventListener('click', closeTaskDetails); $('cancelTaskDetail').addEventListener('click', closeTaskDetails);
+$('deleteTaskDetail').addEventListener('click',async()=>{const id=$('taskDetailForm').dataset.taskId;if(!id)return;if(!confirm('¿Eliminar definitivamente esta tarea? Esta acción no se puede deshacer.'))return;const btn=$('deleteTaskDetail');btn.disabled=true;const {error}=await supabase.from('tasks').delete().eq('id',id).eq('workspace_id',workspaceId);btn.disabled=false;if(error){errorMessage(error);return;}closeTaskDetails();await loadAll();});
 $('taskDetailOverlay').addEventListener('click', e => { if (e.target === $('taskDetailOverlay')) closeTaskDetails(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('taskDetailOverlay').classList.contains('hidden')) closeTaskDetails(); });
 $('detailRecurrenceEnabled').addEventListener('change',e=>$('recurrenceOptions').classList.toggle('hidden',!e.target.checked));
@@ -1316,7 +1323,7 @@ function renderTasks(containerId, items) {
 
 /* AGENDA INTEGRADA EN PRÓXIMAS ACCIONES */
 function calendarTaskDate(task) {
-  if(task.scheduled_at){const d=new Date(task.scheduled_at);return Number.isNaN(d.getTime())?null:localDateString(d);}
+  if(task.scheduled_at){const localValue=toLocalDateTimeInput(task.scheduled_at);return localValue?localValue.slice(0,10):null;}
   if(task.available_from)return String(task.available_from).slice(0,10);
   if(task.due_at)return String(task.due_at).slice(0,10);
   return null;
@@ -1351,7 +1358,8 @@ async function moveTaskToCalendarDate(taskId, dateString) {
 function renderAgenda() {
   const root=$('agendaCalendarGrid'); if(!root)return;
   root.innerHTML='';
-  let active=tasks.filter(t=>(t.kind==='action' || t.kind==='waiting_for') && ['active','scheduled','waiting'].includes(t.status));
+  const activeById=new Map(tasks.filter(t=>(t.kind==='action' || t.kind==='waiting_for') && ['active','scheduled','waiting'].includes(t.status)).map(t=>[t.id,t]));
+  let active=[...activeById.values()];
   if(actionFilters.context.length)active=active.filter(t=>actionFilters.context.includes(t.context_id));
   if(actionFilters.project.length)active=active.filter(t=>actionFilters.project.includes(t.project_id));
   if(actionFilters.status.length)active=active.filter(t=>actionFilters.status.includes(t.status));
@@ -1366,7 +1374,7 @@ function renderAgenda() {
       const panel=document.createElement('div');panel.className='calendar-unscheduled';
       const heading=document.createElement('strong');heading.textContent='Acciones sin hora prevista · arrastra al calendario';panel.append(heading);
       const list=document.createElement('div');list.className='calendar-unscheduled-list';
-      unplanned.forEach(task=>{const chip=document.createElement('button');chip.type='button';chip.className='calendar-unscheduled-item';chip.textContent=task.title||'Sin título';chip.draggable=true;chip.addEventListener('dragstart',e=>{e.dataTransfer.setData('application/x-mi-gtd-task',task.id);e.dataTransfer.setData('text/plain',task.id);e.dataTransfer.effectAllowed='move';});chip.addEventListener('dblclick',()=>openTaskDetails(task.id));chip.addEventListener('keydown',e=>{if(e.key==='Enter')openTaskDetails(task.id);});list.append(chip);});
+      unplanned.forEach(task=>{const chip=document.createElement('button');chip.type='button';chip.className='calendar-unscheduled-item';chip.textContent=task.title||'Sin título';chip.draggable=true;chip.addEventListener('dragstart',e=>{chip.classList.add('is-dragging');e.dataTransfer.setData('application/x-mi-gtd-task',task.id);e.dataTransfer.setData('text/plain',task.id);e.dataTransfer.effectAllowed='move';});chip.addEventListener('dragend',()=>chip.classList.remove('is-dragging'));chip.addEventListener('dblclick',()=>openTaskDetails(task.id));chip.addEventListener('keydown',e=>{if(e.key==='Enter')openTaskDetails(task.id);});list.append(chip);});
       panel.append(list);unscheduledRoot.append(panel);
     }
   }
@@ -1391,7 +1399,7 @@ function renderAgenda() {
       const dueLabel=dueDate&&dueDate!==key?' · Límite '+new Date(dueDate+'T00:00:00').toLocaleDateString('es-ES'):'';
       const event=document.createElement('button');event.type='button';event.className='calendar-event'+(isDue?' due-event':'');event.textContent=(task.scheduled_at?'◷ '+new Date(task.scheduled_at).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})+' ':'')+(isDue?'Límite: ':'')+(task.title||'Sin título')+dueLabel;event.title=(task.scheduled_at?'Prevista: '+new Date(task.scheduled_at).toLocaleString('es-ES')+' · ':'')+(dueDate?'Límite: '+dueDate:'');
       event.draggable=(task.kind==='action' || task.kind==='waiting_for') && ['active','scheduled','waiting'].includes(task.status);event.addEventListener('dblclick',()=>openTaskDetails(task.id));event.addEventListener('keydown',e=>{if(e.key==='Enter')openTaskDetails(task.id);});
-      if(event.draggable)event.addEventListener('dragstart',e=>{e.dataTransfer.setData('application/x-mi-gtd-task',task.id);e.dataTransfer.setData('text/plain',task.id);e.dataTransfer.effectAllowed='move';});
+      if(event.draggable){event.addEventListener('dragstart',e=>{event.classList.add('is-dragging');e.dataTransfer.setData('application/x-mi-gtd-task',task.id);e.dataTransfer.setData('text/plain',task.id);e.dataTransfer.effectAllowed='move';});event.addEventListener('dragend',()=>event.classList.remove('is-dragging'));}
       cell.append(event);
     });
     if(!dayTasks.length){const empty=document.createElement('div');empty.className='calendar-empty';empty.textContent='—';cell.append(empty);}
