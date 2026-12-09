@@ -75,7 +75,7 @@ form input{flex:1}
  .nav button{background:#f0f3f8;color:#475467;border:1px solid #dce3ed;padding:8px 11px}
 .nav button[data-view="inbox"]:not(.active){background:#eaf1ff;color:#3157a4;border-color:#d6e3ff}
 .nav button[data-view="actions"]:not(.active){background:#e7f6f3;color:#087e70;border-color:#ccebe5}
-.nav button[data-view="history"]:not(.active){background:#eef1f5;color:#526071;border-color:#dce2e9}
+.nav button[data-view="history"]:not(.active){background:#eef1f5;color:#526071;border-color:#dce2e9}.nav button[data-view="waiting"]:not(.active){background:#fff5e8;color:#9a5b12;border-color:#f5e2c6}
 .nav button[data-view="projects"]:not(.active){background:#edf0ff;color:#414fa3;border-color:#dce1ff}
 .nav button[data-view="areas"]:not(.active){background:#edf7e9;color:#477b35;border-color:#d9ebd1}
 .nav button[data-view="contexts"]:not(.active){background:#fff5e8;color:#9a5b12;border-color:#f5e2c6}
@@ -97,7 +97,7 @@ h3{font-size:15px;color:#526b99}
 .agenda-controls{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 .agenda-controls select{width:auto;flex:1;min-width:140px}
 .date-editor{max-width:280px;margin-top:8px}
-.project-card{border:1px solid #dfe7f4;border-radius:10px;margin:9px 0;overflow:hidden}
+.project-card{border:1px solid #dfe7f4;border-radius:10px;margin:9px 0;overflow:hidden}.project-heading{display:flex;align-items:stretch;gap:6px;padding:6px;background:#edf3ff}.project-heading .project-toggle{flex:1;min-width:0}.project-heading .icon-button{align-self:center;flex:0 0 36px}
 .project-toggle{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;background:#edf3ff;color:#294575;padding:12px;font-weight:600}
 .project-details{padding:10px 12px;background:#fff}
 .project-count{font-size:12px;color:#64748b;font-weight:400}
@@ -112,7 +112,7 @@ h3{font-size:15px;color:#526b99}
 .global-search-filters select,.action-toolbar select[multiple]{min-height:88px;font-size:12px;padding:6px}
 .pdf-multi-select{min-height:88px;font-size:12px;padding:6px}
 .global-search-results{margin-top:10px;max-height:420px;overflow:auto}
-.global-search-result{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px;border-bottom:1px solid #e8edf5;background:#fff}
+.global-search-result{display:flex;align-items:center;gap:10px;padding:9px;border-bottom:1px solid #e8edf5;background:#fff;cursor:pointer}.global-search-result:hover{background:#f5f8ff}.global-search-result:focus-visible{outline:3px solid #9bb8ff;outline-offset:2px}
 .global-search-result strong{display:block;overflow-wrap:anywhere}
 .global-search-result small{display:block;color:#667085;margin-top:3px}
 .multi-filter-help{grid-column:1/-1;margin:0;color:#667085;font-size:11px}
@@ -226,7 +226,7 @@ h3{font-size:15px;color:#526b99}
 <header>
 <div class="header-brand"><h1>Mi GTD</h1></div>
 <p class="header-tagline">Tu Sistema Personal de Organización</p>
-<span class="header-version" id="appVersion">Versión 0.9.3</span>
+<span class="header-version" id="appVersion">Versión 0.9.4</span>
 </header>
 
 <main>
@@ -304,13 +304,14 @@ h3{font-size:15px;color:#526b99}
 <div class="nav">
 <button data-view="inbox" class="active">Bandeja</button>
 <button data-view="actions">Próximas acciones</button>
-<button data-view="history">Historial</button>
+<button data-view="waiting">En Espera</button>
 <button data-view="projects">Proyectos</button>
 <button data-view="areas">Áreas</button>
 <button data-view="contexts">Contextos</button>
 <button data-view="someday">Algún día</button>
 <button data-view="reference">Referencias</button>
 <button data-view="weekly">Revisión semanal</button>
+<button data-view="history">Historial</button>
 </div>
 
 <section id="view-inbox">
@@ -365,6 +366,10 @@ h3{font-size:15px;color:#526b99}
 </div>
 <div id="actionSummary" class="action-summary" aria-live="polite"></div>
 <div id="actionTasks"></div>
+</section>
+
+<section id="view-waiting" class="hidden">
+<h2>Acciones en espera</h2><p class="small">Tareas pendientes agrupadas por la persona o entidad de la que depende cada una.</p><div id="waitingTasks"></div>
 </section>
 
 <section id="view-history" class="hidden">
@@ -1286,6 +1291,21 @@ async function completeTaskAndRepeat(task) {
   await loadAll();
 }
 
+async function showInboxProjectPicker(task,row,trigger) {
+  if(row.querySelector('.inbox-project-picker')){row.querySelector('.inbox-project-picker').remove();return;}
+  const picker=document.createElement('div');picker.className='inbox-project-picker';picker.style.cssText='display:flex;gap:7px;flex-wrap:wrap;margin-top:8px;align-items:center';
+  const select=document.createElement('select');select.setAttribute('aria-label','Seleccionar proyecto');select.style.maxWidth='320px';
+  const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Selecciona un proyecto';select.append(placeholder);
+  projects.filter(p=>p.status!=='archived').sort((a,b)=>a.name.localeCompare(b.name,'es')).forEach(project=>{const option=document.createElement('option');option.value=project.id;option.textContent=project.name;select.append(option);});
+  const create=document.createElement('option');create.value='__create__';create.textContent='＋ Añadir un proyecto nuevo…';select.append(create);
+  const cancel=document.createElement('button');cancel.type='button';cancel.className='secondary';cancel.textContent='Cancelar';cancel.addEventListener('click',()=>picker.remove());
+  select.addEventListener('change',async()=>{let projectId=select.value;if(!projectId)return;select.disabled=true;trigger.disabled=true;
+    if(projectId==='__create__'){const name=prompt('Nombre del nuevo proyecto:','');if(name===null||!name.trim()){select.disabled=false;trigger.disabled=false;select.value='';return;}
+      const {data,error}=await supabase.from('projects').insert({workspace_id:workspaceId,name:name.trim(),status:'active'}).select('id').single();if(error){errorMessage(error);select.disabled=false;trigger.disabled=false;return;}projectId=data.id;}
+    const {error}=await supabase.from('tasks').update({project_id:projectId,updated_at:new Date().toISOString()}).eq('id',task.id).eq('workspace_id',workspaceId);if(error){errorMessage(error);select.disabled=false;trigger.disabled=false;return;}await loadAll();});
+  picker.append(select,cancel);row.append(picker);select.focus();
+}
+
 function renderTasks(containerId, items) {
   const container=$(containerId); container.innerHTML='';
   if(!items.length){container.textContent='No hay elementos en este apartado.';return;}
@@ -1305,7 +1325,7 @@ function renderTasks(containerId, items) {
     if(badges.childElementCount)main.append(badges);row.append(main);
     if(task.notes){const desc=document.createElement('div');desc.className='task-description-preview';desc.textContent=task.notes;row.append(desc);}
     const meta=document.createElement('div');meta.className='task-meta';const project=projects.find(p=>p.id===task.project_id),area=areas.find(a=>a.id===task.area_id),context=contexts.find(c=>c.id===task.context_id);
-    meta.textContent=[project?'Proyecto: '+project.name:'',area?'Área: '+area.name:'',context?'Contexto: '+context.name:'',task.status==='waiting'?'En espera':'',task.status==='completed'?'Realizada':'',task.status==='archived'?'Archivada':''].filter(Boolean).join(' · ');if(meta.textContent)row.append(meta);
+    meta.textContent=[project?'Proyecto: '+project.name:'',area?'Área: '+area.name:'',context?'Contexto: '+context.name:'',task.status==='waiting'?'En espera: '+(task.waiting_for||'Responsable sin indicar'):'',task.status==='completed'?'Realizada':'',task.status==='archived'?'Archivada':''].filter(Boolean).join(' · ');if(meta.textContent)row.append(meta);
     const actions=document.createElement('div');actions.className='task-actions';actions.append(iconButton('edit','Ver / editar detalles','secondary',()=>openTaskDetails(task.id)));
     if(task.status!=='completed')actions.append(iconButton('check','Marcar como realizada','green',async()=>completeTaskAndRepeat(task)));
     actions.append(iconButton('archive','Archivar','secondary',async()=>{const {error}=await supabase.from('tasks').update({status:'archived',updated_at:new Date().toISOString()}).eq('id',task.id).eq('workspace_id',workspaceId);if(error){errorMessage(error);return;}await loadAll();}));
@@ -1314,8 +1334,8 @@ function renderTasks(containerId, items) {
     if(containerId==='inboxTasks'){
       const quick=document.createElement('div');quick.className='inbox-process-controls';
       const choices=[['Próxima acción',{kind:'action',status:'active'}],['En espera',{kind:'waiting_for',status:'waiting'}],['Algún día',{kind:'someday_maybe',status:'active'}]];
-      choices.forEach(([label,updates])=>{const btn=document.createElement('button');btn.type='button';btn.className='secondary';btn.textContent=label;btn.addEventListener('click',async()=>{btn.disabled=true;const {error}=await supabase.from('tasks').update({...updates,updated_at:new Date().toISOString()}).eq('id',task.id).eq('workspace_id',workspaceId);btn.disabled=false;if(error){errorMessage(error);return;}await loadAll();});quick.append(btn);});
-      const projectBtn=document.createElement('button');projectBtn.type='button';projectBtn.className='secondary';projectBtn.textContent='Asignar a proyecto';projectBtn.addEventListener('click',()=>{openTaskDetails(task.id);$('detailProject').focus();});quick.append(projectBtn);row.append(quick);
+      choices.forEach(([label,updates])=>{const btn=document.createElement('button');btn.type='button';btn.className='secondary';btn.textContent=label;btn.addEventListener('click',async()=>{let waitingFor=null;if(updates.status==='waiting'){waitingFor=prompt('¿De quién estás esperando respuesta o una acción?','');if(waitingFor===null)return;waitingFor=waitingFor.trim();if(!waitingFor){alert('Indica quién es el responsable de esta espera.');return;}}btn.disabled=true;const {error}=await supabase.from('tasks').update({...updates,waiting_for:updates.status==='waiting'?waitingFor:null,updated_at:new Date().toISOString()}).eq('id',task.id).eq('workspace_id',workspaceId);btn.disabled=false;if(error){errorMessage(error);return;}await loadAll();});quick.append(btn);});
+      const projectBtn=document.createElement('button');projectBtn.type='button';projectBtn.className='secondary';projectBtn.textContent='Asignar a proyecto';projectBtn.addEventListener('click',()=>showInboxProjectPicker(task,row,projectBtn));quick.append(projectBtn);row.append(quick);;
     }
     container.append(row);
   });
@@ -1413,6 +1433,20 @@ function renderAgenda() {
 
 /* HISTORIAL */
 
+function renderWaitingTasks() {
+  const root=$('waitingTasks');if(!root)return;root.innerHTML='';
+  const waiting=tasks.filter(t=>t.status==='waiting');
+  if(!waiting.length){root.textContent='No hay acciones en espera.';return;}
+  const groups=new Map();
+  waiting.forEach(task=>{const person=(task.waiting_for||'').trim()||'Sin responsable indicado';if(!groups.has(person))groups.set(person,[]);groups.get(person).push(task);});
+  [...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0],'es')).forEach(([person,items],index)=>{
+    const section=document.createElement('section');section.className='action-group';
+    const heading=document.createElement('h3');const label=document.createElement('span');label.textContent=person;const count=document.createElement('span');count.textContent=String(items.length);heading.append(label,count);
+    const body=document.createElement('div');body.className='action-group-body';body.id='waiting-group-'+index;
+    section.append(heading,body);root.append(section);renderTasks(body.id,items);
+  });
+}
+
 function renderHistory() {
   const container = $('historyTasks');
   if (!container) return;
@@ -1507,6 +1541,7 @@ function renderProjects() {
     const card = document.createElement('div');
     card.className = 'project-card';
 
+    const heading = document.createElement('div');heading.className='project-heading';
     const toggle = document.createElement('button');
     toggle.type = 'button';
     toggle.className = 'project-toggle';
@@ -1519,6 +1554,8 @@ function renderProjects() {
     count.className = 'project-count';
     count.textContent = `${pendingCount} pendientes · ${completedCount} realizadas  ›`;
     toggle.append(name, count);
+    const editName=iconButton('edit','Cambiar nombre del proyecto','secondary',async()=>{const next=prompt('Nuevo nombre del proyecto:',project.name);if(next===null)return;const clean=next.trim();if(!clean){alert('El nombre del proyecto no puede estar vacío.');return;}if(clean===project.name)return;const {error}=await supabase.from('projects').update({name:clean,updated_at:new Date().toISOString()}).eq('id',project.id).eq('workspace_id',workspaceId);if(error){errorMessage(error);return;}await loadAll();});
+    heading.append(toggle,editName);
 
     const details = document.createElement('div');
     details.className = 'project-details hidden';
@@ -1554,7 +1591,7 @@ function renderProjects() {
       if (opening) renderTasks(taskList.id, projectTasks);
     });
 
-    card.append(toggle, details);
+    card.append(heading, details);
     container.append(card);
   });
 }
@@ -2031,6 +2068,7 @@ document.querySelectorAll('[data-view]').forEach(button => {
     [
       'inbox',
       'actions',
+      'waiting',
       'history',
       'projects',
       'areas',
@@ -2045,6 +2083,7 @@ document.querySelectorAll('[data-view]').forEach(button => {
       );
     });
 
+    if (currentView === 'waiting') renderWaitingTasks();
     if (currentView === 'history') renderHistory();
     if (currentView === 'weekly') loadWeeklyReview();
   });
@@ -2092,8 +2131,9 @@ function renderGlobalTaskSearch() {
     const context=contexts.find(c=>c.id===task.context_id)?.name||'Sin contexto';
     const status={inbox:'Bandeja',active:'Activa',scheduled:'Programada',waiting:'En espera',completed:'Realizada',archived:'Archivada'}[task.status]||task.status;
     const meta=document.createElement('small');meta.textContent=`${status} · ${project} · ${context}`;info.append(title,meta);
-    const open=document.createElement('button');open.type='button';open.textContent='Abrir tarea';open.addEventListener('click',()=>openTaskDetails(task.id));
-    row.append(info,open);root.append(row);
+    row.tabIndex=0;row.setAttribute('role','button');row.setAttribute('aria-label','Abrir '+(task.title||'tarea'));
+    row.addEventListener('click',()=>openTaskDetails(task.id));row.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openTaskDetails(task.id);}});
+    row.append(info);root.append(row);
   });
   if(matches.length>100){const note=document.createElement('p');note.className='small';note.textContent='Se muestran las primeras 100 coincidencias. Añade algún filtro para acotar la búsqueda.';root.append(note);}
 }
