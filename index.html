@@ -1374,7 +1374,7 @@ function renderAgenda() {
       const panel=document.createElement('div');panel.className='calendar-unscheduled';
       const heading=document.createElement('strong');heading.textContent='Acciones sin hora prevista · arrastra al calendario';panel.append(heading);
       const list=document.createElement('div');list.className='calendar-unscheduled-list';
-      unplanned.forEach(task=>{const chip=document.createElement('button');chip.type='button';chip.className='calendar-unscheduled-item';chip.textContent=task.title||'Sin título';chip.draggable=true;chip.addEventListener('dragstart',e=>{chip.classList.add('is-dragging');e.dataTransfer.setData('application/x-mi-gtd-task',task.id);e.dataTransfer.setData('text/plain',task.id);e.dataTransfer.effectAllowed='move';});chip.addEventListener('dragend',()=>chip.classList.remove('is-dragging'));chip.addEventListener('dblclick',()=>openTaskDetails(task.id));chip.addEventListener('keydown',e=>{if(e.key==='Enter')openTaskDetails(task.id);});list.append(chip);});
+      unplanned.forEach(task=>{const chip=document.createElement('button');chip.type='button';chip.className='calendar-unscheduled-item';chip.textContent=task.title||'Sin título';chip.draggable=true;chip.addEventListener('dragstart',e=>{e.dataTransfer.setDragImage(chip,10,10);chip.classList.add('is-dragging');e.dataTransfer.setData('application/x-mi-gtd-task',task.id);e.dataTransfer.setData('text/plain',task.id);e.dataTransfer.effectAllowed='move';});chip.addEventListener('dragend',()=>chip.classList.remove('is-dragging'));chip.addEventListener('dblclick',()=>openTaskDetails(task.id));chip.addEventListener('keydown',e=>{if(e.key==='Enter')openTaskDetails(task.id);});list.append(chip);});
       panel.append(list);unscheduledRoot.append(panel);
     }
   }
@@ -1399,7 +1399,7 @@ function renderAgenda() {
       const dueLabel=dueDate&&dueDate!==key?' · Límite '+new Date(dueDate+'T00:00:00').toLocaleDateString('es-ES'):'';
       const event=document.createElement('button');event.type='button';event.className='calendar-event'+(isDue?' due-event':'');event.textContent=(task.scheduled_at?'◷ '+new Date(task.scheduled_at).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})+' ':'')+(isDue?'Límite: ':'')+(task.title||'Sin título')+dueLabel;event.title=(task.scheduled_at?'Prevista: '+new Date(task.scheduled_at).toLocaleString('es-ES')+' · ':'')+(dueDate?'Límite: '+dueDate:'');
       event.draggable=(task.kind==='action' || task.kind==='waiting_for') && ['active','scheduled','waiting'].includes(task.status);event.addEventListener('dblclick',()=>openTaskDetails(task.id));event.addEventListener('keydown',e=>{if(e.key==='Enter')openTaskDetails(task.id);});
-      if(event.draggable){event.addEventListener('dragstart',e=>{event.classList.add('is-dragging');e.dataTransfer.setData('application/x-mi-gtd-task',task.id);e.dataTransfer.setData('text/plain',task.id);e.dataTransfer.effectAllowed='move';});event.addEventListener('dragend',()=>event.classList.remove('is-dragging'));}
+      if(event.draggable){event.addEventListener('dragstart',e=>{e.dataTransfer.setDragImage(event,10,10);event.classList.add('is-dragging');e.dataTransfer.setData('application/x-mi-gtd-task',task.id);e.dataTransfer.setData('text/plain',task.id);e.dataTransfer.effectAllowed='move';});event.addEventListener('dragend',()=>event.classList.remove('is-dragging'));}
       cell.append(event);
     });
     if(!dayTasks.length){const empty=document.createElement('div');empty.className='calendar-empty';empty.textContent='—';cell.append(empty);}
