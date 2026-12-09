@@ -1336,6 +1336,11 @@ async function moveTaskToCalendarDate(taskId, dateString) {
 function renderAgenda() {
   const root=$('agendaCalendarGrid'); if(!root)return;
   root.innerHTML='';
+  let active=tasks.filter(t=>(t.kind==='action' || t.kind==='waiting_for') && ['active','scheduled','waiting'].includes(t.status));
+  if(actionFilters.context.length)active=active.filter(t=>actionFilters.context.includes(t.context_id));
+  if(actionFilters.project.length)active=active.filter(t=>actionFilters.project.includes(t.project_id));
+  if(actionFilters.status.length)active=active.filter(t=>actionFilters.status.includes(t.status));
+  if(actionFilters.date.length)active=active.filter(t=>actionFilters.date.includes(actionDateCategory(t)));
   const overdueRoot=$('calendarOverdue');
   if(overdueRoot){overdueRoot.innerHTML='';const overdue=active.filter(t=>t.due_at&&parseLocalDate(t.due_at)<startOfDay(new Date()));if(overdue.length){const panel=document.createElement('div');panel.className='calendar-overdue';const heading=document.createElement('strong');heading.textContent='Vencidas · '+overdue.length;panel.append(heading);const list=document.createElement('div');list.className='calendar-overdue-list';overdue.forEach(task=>{const btn=document.createElement('button');btn.type='button';btn.className='calendar-overdue-item';btn.textContent=task.title||'Sin título';btn.addEventListener('dblclick',()=>openTaskDetails(task.id));list.append(btn);});panel.append(list);overdueRoot.append(panel);}}
   const unscheduledRoot=$('calendarUnscheduled');
@@ -1358,11 +1363,6 @@ function renderAgenda() {
   const days=[];for(let d=new Date(start);d<end;d.setDate(d.getDate()+1))days.push(new Date(d));
   const grid=document.createElement('div');grid.className=mode==='day'?'calendar-day-view':'calendar-grid';
   if(mode!=='day')['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].forEach(day=>{const label=document.createElement('div');label.className='calendar-weekday';label.textContent=day;grid.append(label);});
-  let active=tasks.filter(t=>(t.kind==='action' || t.kind==='waiting_for') && ['active','scheduled','waiting'].includes(t.status));
-  if(actionFilters.context.length)active=active.filter(t=>actionFilters.context.includes(t.context_id));
-  if(actionFilters.project.length)active=active.filter(t=>actionFilters.project.includes(t.project_id));
-  if(actionFilters.status.length)active=active.filter(t=>actionFilters.status.includes(t.status));
-  if(actionFilters.date.length)active=active.filter(t=>actionFilters.date.includes(actionDateCategory(t)));
   days.forEach(day=>{
     const key=localDateString(day),cell=document.createElement('div');cell.className='calendar-day';
     if(localDateString(day)===localDateString(new Date()))cell.classList.add('is-today');
