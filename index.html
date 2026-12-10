@@ -255,7 +255,7 @@ h3{font-size:15px;color:#526b99}
 <header>
 <div class="header-brand"><h1>Mi GTD</h1></div>
 <p class="header-tagline">Tu Sistema Personal de Organización</p>
-<span class="header-version" id="appVersion">Versión 0.9.17</span>
+<span class="header-version" id="appVersion">Versión 0.9.18</span>
 </header>
 
 <main>
@@ -1502,7 +1502,7 @@ async function completeTaskAndRepeat(task) {
         waiting_for:task.waiting_for||null,available_from:null,due_at:null,reminder_at:null,
         scheduled_at:nextDate.toISOString(),completed_at:null,recurrence_enabled:true,
         recurrence_frequency:task.recurrence_frequency,recurrence_interval:task.recurrence_interval||1,
-        recurrence_day_of_month:task.recurrence_day_of_month||null,recurrence_weekdays:task.recurrence_weekdays||null,
+        recurrence_day_of_month:task.recurrence_day_of_month || (['monthly','yearly'].includes(task.recurrence_frequency) ? (task.recurrence_anchor==='completed' ? new Date(now).getDate() : new Date(task.scheduled_at || task.available_from || now).getDate()) : null),recurrence_weekdays:task.recurrence_weekdays||null,
         recurrence_anchor:task.recurrence_anchor||'scheduled',recurrence_series_id:seriesId,occurrence_key:occurrenceKey
       };
       const {error:insertError}=await supabase.from('tasks').insert(nextTask);
@@ -1574,7 +1574,7 @@ function renderTasks(containerId, items) {
     row.append(actions);
     if(containerId==='inboxTasks'){
       const quick=document.createElement('div');quick.className='inbox-process-controls';
-      const choices=[['Próxima acción',{kind:'action',status:'active'}],['En espera',{kind:'waiting_for',status:'waiting'}],['Algún día',{kind:'someday_maybe',status:'active'}]];
+      const choices=[['Próxima acción',{kind:'action',status:'active'}],['En espera',{kind:'waiting_for',status:'waiting'}],['Algún día',{kind:'someday_maybe',status:'active'}],['Referencia',{kind:'reference',status:'active'}]];
       choices.forEach(([label,updates])=>{const btn=document.createElement('button');btn.type='button';btn.className='secondary';btn.textContent=label;btn.addEventListener('click',async()=>{if(updates.status==='waiting'){showInboxWaitingPicker(task,row,btn);return;}btn.disabled=true;const {error}=await supabase.from('tasks').update({...updates,waiting_for:null,updated_at:new Date().toISOString()}).eq('id',task.id).eq('workspace_id',workspaceId);btn.disabled=false;if(error){errorMessage(error);return;}await loadAll();});quick.append(btn);});
       const projectBtn=document.createElement('button');projectBtn.type='button';projectBtn.className='secondary';projectBtn.textContent='Asignar a proyecto';projectBtn.addEventListener('click',()=>showInboxProjectPicker(task,row,projectBtn));quick.append(projectBtn);row.append(quick);;
     }
