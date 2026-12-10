@@ -66,6 +66,7 @@ body.ui-compact{padding:9px;font-size:13px}body.ui-compact section{padding:13px;
 .task-detail-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .task-detail-form .field.full{grid-column:1/-1}
 .task-detail-form textarea{min-height:125px}
+.task-detail-form select{height:40px;line-height:1.2;overflow:hidden}#detailKind{height:40px;max-height:40px}
 .task-detail-footer{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}
 .task-title{font-weight:bold;margin-bottom:7px;overflow-wrap:anywhere}
 .task-meta{font-size:12px;color:#64748b;margin:6px 0}
@@ -248,7 +249,7 @@ h3{font-size:15px;color:#526b99}
 <header>
 <div class="header-brand"><h1>Mi GTD</h1></div>
 <p class="header-tagline">Tu Sistema Personal de Organización</p>
-<span class="header-version" id="appVersion">Versión 0.9.13</span>
+<span class="header-version" id="appVersion">Versión 0.9.14</span>
 </header>
 
 <main>
@@ -538,7 +539,7 @@ h3{font-size:15px;color:#526b99}
 </div>
 
 <div id="taskDetailOverlay" class="task-detail-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="taskDetailHeading"><div class="task-detail-panel"><div class="task-detail-head"><h2 id="taskDetailHeading">Detalles de la tarea</h2><button type="button" id="closeTaskDetail" class="secondary" aria-label="Cerrar">✕</button></div><form id="taskDetailForm"><div class="task-detail-form"><div class="field full"><label for="detailTitle">Título</label><input id="detailTitle" required maxlength="250"></div><div class="field full"><label for="detailNotes">Más detalles / descripción</label><textarea id="detailNotes" placeholder="Describe qué hay que hacer, información útil, enlaces, pasos..."></textarea></div><div class="field"><label for="detailKind">Tipo</label><select id="detailKind"><option value="action">Próxima acción</option><option value="waiting_for">Pendiente de otra persona</option><option value="someday_maybe">Algún día / Tal vez</option><option value="reference">Referencia</option></select></div><div class="field"><label for="detailStatus">Estado</label><select id="detailStatus"><option value="inbox">Bandeja</option><option value="active">Activa</option><option value="scheduled">Programada</option><option value="waiting">En espera</option><option value="completed">Realizada</option><option value="archived">Archivada</option></select></div><div class="field"><label for="detailProject">Proyecto</label><select id="detailProject"></select></div><div class="field"><label for="detailArea">Área</label><select id="detailArea"></select></div><div class="field"><label for="detailContext">Contexto</label><select id="detailContext"></select></div><div class="field"><label for="detailWaiting">En espera:</label><input id="detailWaiting" placeholder="Persona o elemento del que dependes"></div><div class="field"><label for="detailScheduled">Fecha disponible desde</label><input id="detailScheduled" type="date"></div><div class="field"><label for="detailDue">Fecha límite</label><input id="detailDue" type="date"></div><div class="field full"><label for="detailExecution">Fecha y hora prevista de ejecución (agenda)</label><input id="detailExecution" type="datetime-local"></div><div class="field full"><label for="detailReminder">Recordarme el (fecha y hora)</label><input id="detailReminder" type="datetime-local"></div>
-<div class="recurrence-panel"><label style="display:flex;align-items:center;gap:8px;font-weight:700"><input id="detailRecurrenceEnabled" type="checkbox" style="width:auto"> Repetir esta tarea automáticamente</label><div id="recurrenceOptions" class="grid hidden"><div class="field"><label for="detailRecurrenceFrequency">Frecuencia</label><select id="detailRecurrenceFrequency"><option value="daily">Diaria</option><option value="weekly">Semanal</option><option value="monthly">Mensual</option><option value="yearly">Anual</option></select></div><div class="field"><label for="detailRecurrenceInterval">Cada cuántos periodos</label><input id="detailRecurrenceInterval" type="number" min="1" max="365" value="1"></div><div class="field"><label for="detailRecurrenceAnchor">Calcular siguiente repetición desde</label><select id="detailRecurrenceAnchor"><option value="scheduled">Fecha prevista de ejecución</option><option value="completed">Fecha real de finalización</option></select></div><div class="field"><label for="detailRecurrenceDay">Día del mes (opcional)</label><input id="detailRecurrenceDay" type="number" min="1" max="31" placeholder="Usar el día de la fecha base"></div><div class="field full"><label>Días de la semana (solo para frecuencia semanal)</label><div class="recurrence-weekdays"><label><input type="checkbox" name="recurrenceWeekday" value="0">Lun</label><label><input type="checkbox" name="recurrenceWeekday" value="1">Mar</label><label><input type="checkbox" name="recurrenceWeekday" value="2">Mié</label><label><input type="checkbox" name="recurrenceWeekday" value="3">Jue</label><label><input type="checkbox" name="recurrenceWeekday" value="4">Vie</label><label><input type="checkbox" name="recurrenceWeekday" value="5">Sáb</label><label><input type="checkbox" name="recurrenceWeekday" value="6">Dom</label></div></div></div><p class="small">Al completar una tarea recurrente, se creará la siguiente ocurrencia. Las tareas anteriores permanecerán en el historial.</p></div></div><div class="task-detail-footer"><button type="submit">Guardar tarea</button><button type="button" id="cancelTaskDetail" class="secondary">Cancelar</button><span style="flex:1"></span><button type="button" id="deleteTaskDetail" class="red">Eliminar tarea</button></div></form></div></div>
+<div class="recurrence-panel"><label style="display:flex;align-items:center;gap:8px;font-weight:700"><input id="detailRecurrenceEnabled" type="checkbox" style="width:auto"> Repetir esta tarea automáticamente</label><div id="recurrenceOptions" class="grid hidden"><div class="field"><label for="detailRecurrenceFrequency">Frecuencia</label><select id="detailRecurrenceFrequency"><option value="daily">Diaria</option><option value="weekly">Semanal</option><option value="monthly">Mensual</option><option value="yearly">Anual</option></select></div><div class="field"><label for="detailRecurrenceInterval">Cada cuántos periodos</label><input id="detailRecurrenceInterval" type="number" min="1" max="365" value="1"></div><div class="field"><label for="detailRecurrenceAnchor">Calcular siguiente repetición desde</label><select id="detailRecurrenceAnchor"><option value="scheduled">Fecha prevista de ejecución</option><option value="completed">Fecha real de finalización</option></select></div><div class="field"><label for="detailRecurrenceDay">Día del mes (opcional)</label><input id="detailRecurrenceDay" type="number" min="1" max="31" placeholder="Usar el día de la fecha base"></div><div class="field full"><label>Días de la semana (solo para frecuencia semanal)</label><div class="recurrence-weekdays"><label><input type="checkbox" name="recurrenceWeekday" value="0">Lun</label><label><input type="checkbox" name="recurrenceWeekday" value="1">Mar</label><label><input type="checkbox" name="recurrenceWeekday" value="2">Mié</label><label><input type="checkbox" name="recurrenceWeekday" value="3">Jue</label><label><input type="checkbox" name="recurrenceWeekday" value="4">Vie</label><label><input type="checkbox" name="recurrenceWeekday" value="5">Sáb</label><label><input type="checkbox" name="recurrenceWeekday" value="6">Dom</label></div></div></div><p class="small">Al completar una tarea recurrente, se creará la siguiente ocurrencia. Las tareas anteriores permanecerán en el historial.</p></div></div><p id="taskDetailError" class="hidden" role="alert" style="color:#b42318;font-size:12px;margin:10px 0 0"></p><div class="task-detail-footer"><button type="submit">Guardar tarea</button><button type="button" id="cancelTaskDetail" class="secondary">Cancelar</button><span style="flex:1"></span><button type="button" id="deleteTaskDetail" class="red">Eliminar tarea</button></div></form></div></div>
 <script type="module">
 import { createClient } from
 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
@@ -604,6 +605,8 @@ function escapeText(value) {
 const ICONS = {
   save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/>',
   archive: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v11h14V9M10 13h4"/>',
+  pause: '<path d="M8 5v14M16 5v14"/>',
+  play: '<path d="m7 4 13 8-13 8z"/>',
   check: '<path d="m5 12 4 4L19 6"/>',
   trash: '<path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"/>',
   edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/>',
@@ -1188,15 +1191,24 @@ $('taskDetailForm').addEventListener('submit', async e => {
     completed_at:status === 'completed' ? (task.completed_at || new Date().toISOString()) : null,updated_at:new Date().toISOString()};
   if (!updates.title) { alert('El título es obligatorio.'); return; }
   if (updates.recurrence_enabled && updates.recurrence_frequency==='weekly' && (!updates.recurrence_weekdays || !updates.recurrence_weekdays.length)) { alert('Selecciona al menos un día de la semana para la repetición semanal.'); return; }
-  const btn=e.currentTarget.querySelector('button[type="submit"]'); btn.disabled=true;
+  const btn=e.currentTarget.querySelector('button[type="submit"]');
+  const showSaveError=error=>{
+    const panelError=$('taskDetailError');
+    if(panelError){panelError.textContent='No se han guardado los cambios: '+(error?.message||String(error));panelError.classList.remove('hidden');}
+    errorMessage(error);
+  };
+  btn.disabled=true;
+  const panelError=$('taskDetailError');
+  if(panelError){panelError.textContent='';panelError.classList.add('hidden');}
   try{
-    const {data,error}=await supabase.from('tasks').update(updates).eq('id',id).eq('workspace_id',workspaceId).select('id').maybeSingle();
-    if(error){errorMessage(error);return;}
-    if(!data){errorMessage(new Error('No se ha encontrado la tarea en tu espacio de trabajo. No se han aplicado los cambios.'));return;}
-    clearMessage();closeTaskDetails();
+    // Evita exigir permiso SELECT para devolver filas después de una actualización UPDATE permitida.
+    const {error}=await supabase.from('tasks').update(updates).eq('id',id).eq('workspace_id',workspaceId);
+    if(error){showSaveError(error);return;}
+    clearMessage();
     if(status==='completed' && task.status!=='completed'){await completeTaskAndRepeat({...task,...updates});}
     else{await loadAll();}
-  }catch(error){errorMessage(error);}
+    closeTaskDetails();
+  }catch(error){showSaveError(error);}
   finally{btn.disabled=false;}
 });
 
@@ -1827,11 +1839,11 @@ function renderProjects() {
     details.append(taskList);
 
     const projectAction = iconButton(
-      project.status === 'active' ? 'check' : 'rotate-ccw',
-      project.status === 'active' ? 'Completar proyecto' : 'Reactivar proyecto',
-      project.status === 'active' ? 'green' : 'secondary',
+      project.status === 'completed' ? 'rotate-ccw' : 'check',
+      project.status === 'completed' ? 'Reactivar proyecto completado' : 'Completar proyecto',
+      project.status === 'completed' ? 'secondary' : 'green',
       async () => {
-        const completed = project.status === 'active';
+        const completed = project.status !== 'completed';
         const now = new Date().toISOString();
         const { error } = await supabase.from('projects').update({
           status: completed ? 'completed' : 'active',
@@ -1844,7 +1856,19 @@ function renderProjects() {
     );
     projectAction.style.marginTop = '0';
     projectAction.classList.add('project-status-action');
-    projectAction.title = project.status === 'active' ? 'Completar proyecto' : 'Reactivar proyecto';
+    projectAction.title = project.status === 'completed' ? 'Reactivar proyecto completado' : 'Completar proyecto';
+    const pauseProjectButton=iconButton(
+      project.status === 'on_hold' ? 'play' : 'pause',
+      project.status === 'on_hold' ? 'Reanudar proyecto' : 'Pausar proyecto',
+      'secondary',
+      async()=>{
+        const paused=project.status!=='on_hold';
+        const {error}=await supabase.from('projects').update({status:paused?'on_hold':'active',updated_at:new Date().toISOString()}).eq('id',project.id).eq('workspace_id',workspaceId);
+        if(error){errorMessage(error);return;}
+        await loadAll();
+      }
+    );
+    pauseProjectButton.classList.add('project-status-action');
     const archiveProjectButton=iconButton('archive','Archivar proyecto y pasar sus acciones pendientes al historial','secondary',async()=>{
       if(!confirm('¿Archivar «'+project.name+'»? Sus acciones pendientes pasarán al historial. Las acciones completadas conservarán su estado.'))return;
       archiveProjectButton.disabled=true;
@@ -1852,7 +1876,7 @@ function renderProjects() {
       if(!ok){archiveProjectButton.disabled=false;return;}
       await loadAll();
     });
-    heading.append(projectAction,archiveProjectButton);
+    heading.append(projectAction,pauseProjectButton,archiveProjectButton);
 
     toggle.addEventListener('click', () => {
       const opening = details.classList.contains('hidden');
