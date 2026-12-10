@@ -898,7 +898,7 @@ function closeWeeklyModal(){$('weeklyModal').classList.add('hidden');}
 async function archiveProjectAndTasks(project){
   const now=new Date().toISOString();
   const {error:taskError}=await supabase.from('tasks').update({status:'archived',updated_at:now})
-    .eq('workspace_id',workspaceId).eq('project_id',project.id).not('status','in',['completed','archived']);
+    .eq('workspace_id',workspaceId).eq('project_id',project.id).neq('status','completed').neq('status','archived');
   if(taskError){errorMessage(taskError);return false;}
   const {error:projectError}=await supabase.from('projects').update({status:'archived',updated_at:now})
     .eq('id',project.id).eq('workspace_id',workspaceId);
@@ -1777,13 +1777,14 @@ $('clearHistory').addEventListener('click', async () => {
 function renderProjects() {
   const container = $('projectsList');
   container.innerHTML = '';
+  const visibleProjects=projects.filter(project=>project.status!=='archived');
 
-  if (!projects.length) {
-    container.textContent = 'Todavía no tienes proyectos.';
+  if (!visibleProjects.length) {
+    container.textContent = 'Todavía no tienes proyectos activos, pausados o completados.';
     return;
   }
 
-  projects.forEach(project => {
+  visibleProjects.forEach(project => {
     if(project.status==='archived')return;
     const projectTasks = tasks.filter(t => t.project_id === project.id && t.status !== 'archived');
     const pendingCount = projectTasks.filter(t => t.status !== 'completed').length;
