@@ -2272,7 +2272,7 @@ document.addEventListener('keydown', e => {
     e.preventDefault(); $('globalTaskSearch').focus(); $('globalTaskSearch').select();
     return;
   }
-  if (e.ctrlKey && e.altKey && e.key.toLowerCase() === 'n' && !editing) {
+  if (e.ctrlKey && e.altKey && e.key.toLowerCase() === 'n') {
     e.preventDefault();
     const inboxButton = document.querySelector('[data-view="inbox"]');
     if (inboxButton) inboxButton.click();
