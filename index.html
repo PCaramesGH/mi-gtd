@@ -1876,7 +1876,9 @@ function renderProjects() {
       if(!ok){archiveProjectButton.disabled=false;return;}
       await loadAll();
     });
-    heading.append(projectAction,pauseProjectButton,archiveProjectButton);
+    heading.append(projectAction);
+    if(project.status!=='completed') heading.append(pauseProjectButton);
+    heading.append(archiveProjectButton);
 
     toggle.addEventListener('click', () => {
       const opening = details.classList.contains('hidden');
