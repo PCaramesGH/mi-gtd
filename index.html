@@ -229,7 +229,7 @@ h3{font-size:15px;color:#526b99}
 <header>
 <div class="header-brand"><h1>Mi GTD</h1></div>
 <p class="header-tagline">Tu Sistema Personal de Organización</p>
-<span class="header-version" id="appVersion">Versión 0.9.6</span>
+<span class="header-version" id="appVersion">Versión 0.9.7</span>
 </header>
 
 <main>
@@ -885,7 +885,18 @@ async function saveWeeklyChanges(data=weeklyPhaseData(), completed=false) {
   weeklySaving=true; $('weeklySaveStatus').textContent='Guardando…';
   const weekStart=dateOnlyLocal(mondayOf(new Date()));
   const snapshot=getWeeklyData();
-  const phasesPayload={...data,...(completed?{_summary:{inbox:snapshot.inbox.length,overdue:snapshot.overdue.length,activeProjects:snapshot.projectInfo.active.length,projectsWithoutNext:snapshot.projectInfo.withoutNext.length,waiting:snapshot.waiting.length,staleWaiting:snapshot.staleWaiting.length,someday:snapshot.someday.length,captured_at:new Date().toISOString()}}:(weeklyReview?.phases?._summary?{_summary:weeklyReview.phases._summary}:{}))};
+  const projectStates=snapshot.projectInfo.active.map(project=>{
+    const related=tasks.filter(t=>t.project_id===project.id);
+    const open=related.filter(t=>!['completed','archived'].includes(t.status));
+    const next=related.some(t=>t.kind==='action' && ['active','scheduled'].includes(t.status));
+    return {id:project.id,name:project.name,status:project.status||'active',
+      pending:open.length,completed:related.filter(t=>t.status==='completed').length,
+      waiting:open.filter(t=>t.status==='waiting'||t.kind==='waiting_for').length,
+      withoutNext:!next,stale:snapshot.projectInfo.stale.some(p=>p.id===project.id),
+      needsDecision:snapshot.projectInfo.needsDecision.some(p=>p.id===project.id),
+      finalizable:snapshot.projectInfo.finalizable.some(p=>p.id===project.id)};
+  });
+  const phasesPayload={...data,...(completed?{_summary:{inbox:snapshot.inbox.length,overdue:snapshot.overdue.length,activeProjects:snapshot.projectInfo.active.length,projectsWithoutNext:snapshot.projectInfo.withoutNext.length,waiting:snapshot.waiting.length,staleWaiting:snapshot.staleWaiting.length,someday:snapshot.someday.length,projects:projectStates,captured_at:new Date().toISOString()}}:(weeklyReview?.phases?._summary?{_summary:weeklyReview.phases._summary}:{}))};
   const payload={workspace_id:workspaceId,user_id:currentUser.id,week_start:weekStart,notes:$('weeklyNotes').value,phases:phasesPayload,completed_at:completed?new Date().toISOString():(WEEKLY_PHASES.every(p=>data[p.id]?.done)?(weeklyReview?.completed_at || null):null)};
   try {
     let result;
@@ -906,6 +917,34 @@ async function loadWeeklyHistory() {
   if(!data?.length){root.innerHTML='<p class="small">Todavía no hay revisiones anteriores.</p>';return;}
   const snapshots=data.filter(r=>r.completed_at && r.phases?._summary).slice(0,2);
   if(snapshots.length===2){const a=snapshots[0].phases._summary,b=snapshots[1].phases._summary;const delta=(key)=>Number(a[key]||0)-Number(b[key]||0);const compare=document.createElement('div');compare.className='weekly-issue';const heading=document.createElement('strong');heading.textContent='Comparativa con la revisión anterior';const detail=document.createElement('span');detail.textContent='Bandeja: '+(delta('inbox')>0?'+':'')+delta('inbox')+' · Vencidas: '+(delta('overdue')>0?'+':'')+delta('overdue')+' · Proyectos sin próxima acción: '+(delta('projectsWithoutNext')>0?'+':'')+delta('projectsWithoutNext')+' · En espera: '+(delta('waiting')>0?'+':'')+delta('waiting')+' · En espera >14 días: '+(delta('staleWaiting')>0?'+':'')+delta('staleWaiting');compare.append(heading,detail);root.append(compare);}
+  const projectSnapshots=data.filter(r=>r.completed_at && Array.isArray(r.phases?._summary?.projects)).slice(0,2);
+  if(projectSnapshots.length===2){
+    const newer=projectSnapshots[0].phases._summary.projects, older=projectSnapshots[1].phases._summary.projects;
+    const oldById=new Map(older.map(p=>[p.id,p]));
+    const section=document.createElement('div');section.className='weekly-issue';
+    const heading=document.createElement('strong');heading.textContent='Evolución de proyectos desde la revisión anterior';
+    const list=document.createElement('div');list.style.marginTop='8px';
+    const changes=[];
+    newer.forEach(project=>{
+      const previous=oldById.get(project.id);
+      if(!previous){changes.push({name:project.name,detail:'Proyecto incorporado al seguimiento.'});return;}
+      const deltas=[];
+      if(Number(project.pending||0)!==Number(previous.pending||0))deltas.push('pendientes '+(Number(project.pending||0)-Number(previous.pending||0)>0?'+':'')+(Number(project.pending||0)-Number(previous.pending||0)));
+      if(Number(project.completed||0)!==Number(previous.completed||0))deltas.push('completadas '+(Number(project.completed||0)-Number(previous.completed||0)>0?'+':'')+(Number(project.completed||0)-Number(previous.completed||0)));
+      if(!!project.withoutNext!==!!previous.withoutNext)deltas.push(project.withoutNext?'ahora sin próxima acción':'ya tiene próxima acción');
+      if(!!project.stale!==!!previous.stale)deltas.push(project.stale?'ahora estancado':'ya no está estancado');
+      if(!!project.needsDecision!==!!previous.needsDecision)deltas.push(project.needsDecision?'requiere decisión':'decisión resuelta');
+      if(!!project.finalizable!==!!previous.finalizable)deltas.push(project.finalizable?'ahora es finalizable':'ya no es finalizable');
+      if(deltas.length)changes.push({name:project.name,detail:deltas.join(' · ')});
+    });
+    const newIds=new Set(newer.map(p=>p.id));
+    older.filter(p=>!newIds.has(p.id)).forEach(p=>changes.push({name:p.name,detail:'Ya no figura entre los proyectos activos.'}));
+    if(!changes.length){const p=document.createElement('p');p.className='small';p.textContent='No se detectan cambios en los proyectos entre estas dos revisiones.';list.append(p);}
+    else changes.forEach(change=>{const line=document.createElement('p');line.className='small';line.style.margin='5px 0';const name=document.createElement('strong');name.textContent=change.name+': ';line.append(name,document.createTextNode(change.detail));list.append(line);});
+    section.append(heading,list);root.append(section);
+  } else if(data.filter(r=>r.completed_at).length>=2){
+    const note=document.createElement('p');note.className='weekly-hint';note.textContent='La evolución detallada por proyecto estará disponible a partir de dos revisiones completadas con la nueva versión.';root.append(note);
+  }
   data.forEach(row=>{const div=document.createElement('div');div.className='item weekly-history-row';const label=document.createElement('span');label.textContent='Semana del '+new Date(row.week_start+'T12:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'});const status=document.createElement('span');status.className='small';const done=WEEKLY_PHASES.filter(p=>row.phases?.[p.id]?.done).length;status.textContent=(row.completed_at?'Completada':'En curso')+' · '+done+'/7 fases';div.append(label,status);if(row.phases?._summary){const summary=document.createElement('small');summary.className='small';summary.textContent='Bandeja: '+row.phases._summary.inbox+' · Vencidas: '+row.phases._summary.overdue+' · En espera >14 días: '+(row.phases._summary.staleWaiting||0)+' · Proyectos sin próxima acción: '+row.phases._summary.projectsWithoutNext;div.append(summary);}root.append(div);});
 }
 $('weeklyNotes').addEventListener('input',()=>scheduleWeeklySave(weeklyPhaseData()));
