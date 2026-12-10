@@ -192,6 +192,23 @@ h3{font-size:15px;color:#526b99}
 
 
 
+/* Panel de control diario */
+.daily-dashboard{padding:13px 15px;margin:12px 0;background:#fff;border:1px solid #e1e8f2;border-radius:12px;box-shadow:0 2px 8px #243b6408}
+.daily-dashboard-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+.daily-dashboard-head h2{margin:0;font-size:16px}
+.daily-dashboard-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.daily-metric{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:10px 12px;background:#f7f9fd;color:#344563;border:1px solid #e2e8f2;text-align:left;min-width:0}
+.daily-metric strong{font-size:22px;color:#294575;line-height:1.1}
+.daily-metric span{font-size:11px;color:#667085}
+.daily-metric:hover{background:#edf3ff;border-color:#b8c9ef}
+.history-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.history-heading h2{margin-bottom:8px}
+.history-task-row{display:grid;grid-template-columns:minmax(150px,1fr) minmax(190px,260px) auto;align-items:center;gap:9px}
+.history-task-row .task-title{margin:0}
+.history-task-actions{display:flex;gap:6px;align-items:center}
+.history-task-actions .icon-button{flex:0 0 34px}
+.project-heading>.project-status-action{flex:0 0 36px;margin:0}
+@media(max-width:620px){.daily-dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.history-task-row{grid-template-columns:1fr;gap:6px}.history-task-actions{justify-content:flex-end}}
 /* Agenda integrada en Próximas acciones */
 .action-view-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0;padding:10px;border:1px solid #dfe7f4;border-radius:10px;background:#fbfcff}
 .action-view-toolbar label{font-weight:650}
@@ -229,7 +246,7 @@ h3{font-size:15px;color:#526b99}
 <header>
 <div class="header-brand"><h1>Mi GTD</h1></div>
 <p class="header-tagline">Tu Sistema Personal de Organización</p>
-<span class="header-version" id="appVersion">Versión 0.9.9</span>
+<span class="header-version" id="appVersion">Versión 0.9.10</span>
 </header>
 
 <main>
@@ -305,6 +322,16 @@ h3{font-size:15px;color:#526b99}
   <div id="globalSearchResults" class="global-search-results"></div>
 </section>
 
+<section id="dailyDashboard" class="daily-dashboard" aria-label="Resumen diario">
+  <div class="daily-dashboard-head"><h2>Resumen diario</h2><span id="dailyDashboardDate" class="small"></span></div>
+  <div class="daily-dashboard-grid">
+    <button type="button" class="daily-metric" data-daily-target="inbox"><strong id="dailyInboxCount">0</strong><span>Bandeja de entrada</span></button>
+    <button type="button" class="daily-metric" data-daily-target="overdue"><strong id="dailyOverdueCount">0</strong><span>Acciones vencidas</span></button>
+    <button type="button" class="daily-metric" data-daily-target="today"><strong id="dailyTodayCount">0</strong><span>Disponibles hoy</span></button>
+    <button type="button" class="daily-metric" data-daily-target="waiting"><strong id="dailyWaitingCount">0</strong><span>En espera</span></button>
+  </div>
+</section>
+
 <div class="nav">
 <button data-view="inbox" class="active">Bandeja</button>
 <button data-view="actions">Próximas acciones</button>
@@ -377,7 +404,7 @@ h3{font-size:15px;color:#526b99}
 </section>
 
 <section id="view-history" class="hidden">
-<h2>Historial de tareas completadas</h2>
+<div class="history-heading"><h2>Historial de tareas completadas</h2><button id="clearHistory" type="button" class="red" title="Eliminar todas las tareas del historial">🗑 Borrar todo el historial</button></div>
 <p class="small">Consulta las tareas terminadas y corrige su fecha de finalización si es necesario.</p>
 <div id="historyTasks"></div>
 </section>
@@ -838,9 +865,10 @@ function openWeeklyModal(key) {
       };
       wrap.append(decision);
     } else {
-      const title=document.createElement('strong');title.textContent=item.title || 'Tarea sin título';
+      const title=document.createElement('button');title.type='button';title.className='weekly-project-task-link';title.textContent=item.title || 'Tarea sin título';title.title='Abrir ficha de la tarea';
+      title.addEventListener('click',()=>{closeWeeklyModal();openTaskDetails(item.id);});
       const details=document.createElement('small');const project=projects.find(p=>p.id===item.project_id);details.textContent=[item.status==='waiting'?'En espera':'Estado: '+taskStatusLabel(item.status),item.waiting_for?'Esperando a: '+item.waiting_for:'',item.status==='waiting'?'En espera desde: '+new Date(item.updated_at||item.created_at||Date.now()).toLocaleDateString('es-ES'):'',project?'Proyecto: '+project.name:'',item.due_at?'Vence: '+String(item.due_at).slice(0,10):'',item.available_from?'Disponible: '+String(item.available_from).slice(0,10):''].filter(Boolean).join(' · ');
-      const acts=document.createElement('div');acts.className='weekly-modal-actions';const edit=document.createElement('button');edit.type='button';edit.textContent='Abrir tarea';edit.onclick=()=>{closeWeeklyModal();openTaskDetails(item.id);};acts.append(edit);wrap.append(title,details,acts);
+      wrap.append(title,details);
     }
     body.append(wrap);
   });
@@ -982,6 +1010,7 @@ $('weeklyNotes').addEventListener('input',()=>scheduleWeeklySave(weeklyPhaseData
 $('finishWeekly').addEventListener('click',()=>saveWeeklyChanges(weeklyPhaseData(),true));
 
 function renderAll() {
+  renderDailyDashboard();
   populateGlobalSearchFilters();
   renderGlobalTaskSearch();
   renderTasks('inboxTasks', tasks.filter(t =>
@@ -1175,6 +1204,16 @@ function generateTasksPdf() {
     </style></head><body><header><h1>Mi GTD · Tareas</h1><p>Organización: ${escapeText(modeName)}</p><div class="meta">Generado el ${escapeText(generated)} · ${items.length} tareas</div></header>${rows}<footer>Documento generado desde Mi GTD.</footer><script>window.addEventListener('load',()=>setTimeout(()=>window.print(),300));<\/script></body></html>`);
   printWindow.document.close();
   $('pdfExportMessage').textContent=`Documento preparado: ${items.length} tareas.`;
+}
+
+function renderDailyDashboard() {
+  const today = new Date();
+  const actionable = tasks.filter(task => task.kind === 'action' && ['active','scheduled'].includes(task.status));
+  $('dailyDashboardDate').textContent = today.toLocaleDateString('es-ES', { weekday:'long', day:'numeric', month:'long' });
+  $('dailyInboxCount').textContent = tasks.filter(task => task.status === 'inbox').length;
+  $('dailyOverdueCount').textContent = actionable.filter(task => actionDateCategory(task) === 'overdue').length;
+  $('dailyTodayCount').textContent = actionable.filter(task => actionDateCategory(task) === 'today').length;
+  $('dailyWaitingCount').textContent = tasks.filter(task => task.status === 'waiting').length;
 }
 
 function actionDateCategory(task) {
@@ -1561,79 +1600,67 @@ function renderWaitingTasks() {
 function renderHistory() {
   const container = $('historyTasks');
   if (!container) return;
-
   container.innerHTML = '';
-
-  const completed = tasks
-    .filter(t => t.status === 'completed')
-    .sort((a, b) =>
-      (b.completed_at || '').localeCompare(a.completed_at || '')
-    );
-
+  const completed = tasks.filter(t => t.status === 'completed')
+    .sort((a, b) => (b.completed_at || '').localeCompare(a.completed_at || ''));
+  $('clearHistory').disabled = completed.length === 0;
   if (!completed.length) {
     container.textContent = 'Todavía no hay tareas completadas.';
     return;
   }
-
   completed.forEach(task => {
     const row = document.createElement('div');
-    row.className = 'task';
-
+    row.className = 'task history-task-row';
     const title = document.createElement('div');
     title.className = 'task-title';
-    title.textContent = task.title;
-
+    title.textContent = task.title || 'Tarea sin título';
     const date = document.createElement('input');
     date.type = 'datetime-local';
     date.className = 'date-editor';
-
     if (task.completed_at) {
       const completedDate = new Date(task.completed_at);
-      const offset = completedDate.getTimezoneOffset();
-      const localDate = new Date(
-        completedDate.getTime() - offset * 60000
-      );
-
+      const localDate = new Date(completedDate.getTime() - completedDate.getTimezoneOffset() * 60000);
       date.value = localDate.toISOString().slice(0, 16);
     }
-
+    const actions = document.createElement('div');
+    actions.className = 'history-task-actions';
     const save = iconButton('save', 'Guardar fecha de finalización');
-    save.style.marginTop = '8px';
-
     save.onclick = async () => {
-      if (!date.value) {
-        alert('Selecciona una fecha de finalización.');
-        return;
-      }
-
+      if (!date.value) { alert('Selecciona una fecha de finalización.'); return; }
       save.disabled = true;
-
       const completedAt = new Date(date.value).toISOString();
-
-      const { error } = await supabase
-        .from('tasks')
-        .update({
-          completed_at: completedAt,
-          updated_at: new Date().toISOString()
-        })
-        .eq('id', task.id)
-        .eq('workspace_id', workspaceId);
-
+      const { error } = await supabase.from('tasks').update({
+        completed_at: completedAt, updated_at: new Date().toISOString()
+      }).eq('id', task.id).eq('workspace_id', workspaceId).eq('status', 'completed');
       save.disabled = false;
-
-      if (error) {
-        errorMessage(error);
-        return;
-      }
-
-      clearMessage();
-      await loadAll();
+      if (error) { errorMessage(error); return; }
+      clearMessage(); await loadAll();
     };
-
-    row.append(title, date, save);
+    const remove = iconButton('trash', 'Eliminar definitivamente esta tarea del historial', 'red', async () => {
+      if (!confirm('¿Eliminar definitivamente «' + (task.title || 'Tarea sin título') + '»? Esta acción no se puede deshacer.')) return;
+      remove.disabled = true;
+      const { error } = await supabase.from('tasks').delete()
+        .eq('id', task.id).eq('workspace_id', workspaceId).eq('status', 'completed');
+      if (error) { remove.disabled = false; errorMessage(error); return; }
+      await loadAll();
+    });
+    actions.append(save, remove);
+    row.append(title, date, actions);
     container.append(row);
   });
 }
+
+$('clearHistory').addEventListener('click', async () => {
+  const count = tasks.filter(t => t.status === 'completed').length;
+  if (!count) return;
+  if (!confirm('Vas a eliminar definitivamente las ' + count + ' tareas completadas del historial. No se borrarán las tareas pendientes, proyectos ni revisiones semanales. Esta acción no se puede deshacer. ¿Quieres continuar?')) return;
+  const button = $('clearHistory');
+  button.disabled = true;
+  const { error } = await supabase.from('tasks').delete()
+    .eq('workspace_id', workspaceId).eq('status', 'completed');
+  if (error) { button.disabled = false; errorMessage(error); return; }
+  await loadAll();
+});
 
 function renderProjects() {
   const container = $('projectsList');
@@ -1695,8 +1722,10 @@ function renderProjects() {
         await loadAll();
       }
     );
-    projectAction.style.marginTop = '8px';
-    details.append(projectAction);
+    projectAction.style.marginTop = '0';
+    projectAction.classList.add('project-status-action');
+    projectAction.title = project.status === 'active' ? 'Completar proyecto' : 'Reactivar proyecto';
+    heading.append(projectAction);
 
     toggle.addEventListener('click', () => {
       const opening = details.classList.contains('hidden');
@@ -2171,6 +2200,21 @@ $('contextForm').addEventListener('submit', async e => {
 });
 
 /* NAVEGACIÓN */
+
+document.querySelectorAll('[data-daily-target]').forEach(button => {
+  button.addEventListener('click', () => {
+    const target = button.dataset.dailyTarget;
+    if (target === 'inbox') document.querySelector('[data-view="inbox"]').click();
+    else if (target === 'waiting') document.querySelector('[data-view="waiting"]').click();
+    else {
+      document.querySelector('[data-view="actions"]').click();
+      actionFilters.date = [target];
+      populateActionFilters();
+      renderActionTasks();
+      if (actionViewMode !== 'list') renderAgenda();
+    }
+  });
+});
 
 document.querySelectorAll('[data-view]').forEach(button => {
   button.addEventListener('click', () => {
