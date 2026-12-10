@@ -229,7 +229,7 @@ h3{font-size:15px;color:#526b99}
 <header>
 <div class="header-brand"><h1>Mi GTD</h1></div>
 <p class="header-tagline">Tu Sistema Personal de Organización</p>
-<span class="header-version" id="appVersion">Versión 0.9.8</span>
+<span class="header-version" id="appVersion">Versión 0.9.9</span>
 </header>
 
 <main>
@@ -789,18 +789,27 @@ function appendWeeklyProjectLink(parent, projectId, projectName) {
   title.type='button';title.className='weekly-project-link';title.textContent=projectName;
   title.setAttribute('aria-expanded','false');
   const detail=document.createElement('div');detail.className='weekly-project-inline hidden';
+  const project=projects.find(p=>p.id===projectId);
+  title.title='Ver el contenido del proyecto aquí, sin salir de la revisión';
+  title.setAttribute('aria-controls','weekly-project-'+projectId);
+  detail.id='weekly-project-'+projectId;
   title.addEventListener('click',()=>{
     const opening=detail.classList.contains('hidden');
     detail.classList.toggle('hidden',!opening);title.setAttribute('aria-expanded',String(opening));
     if(opening && !detail.dataset.loaded){
+      if(project){const status=document.createElement('p');status.className='small';status.textContent='Estado del proyecto: '+(project.status==='active'?'Activo':project.status==='completed'?'Completado':project.status==='on_hold'?'En pausa':project.status==='archived'?'Archivado':project.status);detail.append(status);}
       const related=tasks.filter(t=>t.project_id===projectId && t.status!=='archived')
         .sort((a,b)=>(a.status==='completed')-(b.status==='completed')||(a.title||'').localeCompare(b.title||'','es'));
+      const pending=related.filter(t=>!['completed','archived'].includes(t.status)).length;
+      const completed=related.filter(t=>t.status==='completed').length;
+      const summary=document.createElement('p');summary.className='small';summary.textContent=related.length+' tareas · '+pending+' pendientes · '+completed+' realizadas';detail.append(summary);
       if(!related.length){const empty=document.createElement('p');empty.className='small';empty.textContent='Este proyecto no tiene tareas.';detail.append(empty);}
       related.forEach(task=>{
         const row=document.createElement('div');row.className='weekly-project-task';
         const open=document.createElement('button');open.type='button';open.className='weekly-project-task-link';open.textContent=task.title||'Tarea sin título';
+        open.title='Abrir tarea';
         open.addEventListener('click',()=>{closeWeeklyModal();openTaskDetails(task.id);});
-        const meta=document.createElement('small');meta.textContent=({inbox:'Bandeja',active:'Activa',scheduled:'Programada',waiting:'En espera',completed:'Realizada',archived:'Archivada'}[task.status]||task.status||'');
+        const meta=document.createElement('small');meta.textContent=taskStatusLabel(task.status);
         row.append(open,meta);detail.append(row);
       });
       detail.dataset.loaded='true';
@@ -830,7 +839,7 @@ function openWeeklyModal(key) {
       wrap.append(decision);
     } else {
       const title=document.createElement('strong');title.textContent=item.title || 'Tarea sin título';
-      const details=document.createElement('small');const project=projects.find(p=>p.id===item.project_id);details.textContent=[item.status==='waiting'?'En espera':'Estado: '+({active:'Activa',scheduled:'Programada',inbox:'Bandeja',completed:'Realizada',archived:'Archivada'}[item.status]||item.status),item.waiting_for?'Esperando a: '+item.waiting_for:'',item.status==='waiting'?'En espera desde: '+new Date(item.updated_at||item.created_at||Date.now()).toLocaleDateString('es-ES'):'',project?'Proyecto: '+project.name:'',item.due_at?'Vence: '+String(item.due_at).slice(0,10):'',item.available_from?'Disponible: '+String(item.available_from).slice(0,10):''].filter(Boolean).join(' · ');
+      const details=document.createElement('small');const project=projects.find(p=>p.id===item.project_id);details.textContent=[item.status==='waiting'?'En espera':'Estado: '+taskStatusLabel(item.status),item.waiting_for?'Esperando a: '+item.waiting_for:'',item.status==='waiting'?'En espera desde: '+new Date(item.updated_at||item.created_at||Date.now()).toLocaleDateString('es-ES'):'',project?'Proyecto: '+project.name:'',item.due_at?'Vence: '+String(item.due_at).slice(0,10):'',item.available_from?'Disponible: '+String(item.available_from).slice(0,10):''].filter(Boolean).join(' · ');
       const acts=document.createElement('div');acts.className='weekly-modal-actions';const edit=document.createElement('button');edit.type='button';edit.textContent='Abrir tarea';edit.onclick=()=>{closeWeeklyModal();openTaskDetails(item.id);};acts.append(edit);wrap.append(title,details,acts);
     }
     body.append(wrap);
@@ -1396,6 +1405,10 @@ async function showInboxProjectPicker(task,row,trigger) {
   picker.append(select,cancel);row.append(picker);select.focus();
 }
 
+function taskStatusLabel(status) {
+  return ({inbox:'Bandeja',active:'Activa',scheduled:'Programada',waiting:'En espera',completed:'Realizada',archived:'Archivada'}[status] || 'Sin estado');
+}
+
 function renderTasks(containerId, items) {
   const container=$(containerId); container.innerHTML='';
   if(!items.length){container.textContent='No hay elementos en este apartado.';return;}
@@ -1532,14 +1545,15 @@ function renderWaitingTasks() {
   [...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0],'es')).forEach(([person,items],index)=>{
     const section=document.createElement('section');section.className='project-card';
     const heading=document.createElement('div');heading.className='project-heading';
-    const toggle=document.createElement('button');toggle.type='button';toggle.className='project-toggle';toggle.setAttribute('aria-expanded','false');
+    const toggle=document.createElement('button');toggle.type='button';toggle.className='project-toggle';toggle.setAttribute('aria-expanded','false');toggle.title='Desplegar o contraer las acciones de '+person;
     const label=document.createElement('span');label.textContent=person;label.style.flex='1';
     const count=document.createElement('span');count.className='project-count';count.textContent=`${items.length} acciones en espera  ›`;
     toggle.append(label,count);
     const edit=iconButton('edit','Cambiar nombre de esta espera','secondary',async()=>{const next=prompt('Nuevo nombre para esta espera:',person==='Sin responsable indicado'?'':person);if(next===null)return;const clean=next.trim();if(!clean){alert('El nombre no puede estar vacío.');return;}if(clean===person)return;let updateQuery=supabase.from('tasks').update({waiting_for:clean,updated_at:new Date().toISOString()}).eq('workspace_id',workspaceId).eq('status','waiting');if(person==='Sin responsable indicado')updateQuery=updateQuery.or('waiting_for.is.null,waiting_for.eq.');else updateQuery=updateQuery.eq('waiting_for',person);const {error}=await updateQuery;if(error){errorMessage(error);return;}await loadAll();if(currentView==='waiting')renderWaitingTasks();});
     heading.append(toggle,edit);
     const body=document.createElement('div');body.className='project-details hidden';body.id='waiting-group-'+index;
-    toggle.addEventListener('click',()=>{const opening=body.classList.contains('hidden');body.classList.toggle('hidden',!opening);toggle.setAttribute('aria-expanded',String(opening));count.textContent=`${items.length} acciones en espera  ${opening?'⌄':'›'}`;if(opening)renderTasks(body.id,items);});
+    toggle.setAttribute('aria-controls',body.id);
+    toggle.addEventListener('click',()=>{const opening=body.classList.contains('hidden');body.classList.toggle('hidden',!opening);toggle.setAttribute('aria-expanded',String(opening));count.textContent=`${items.length} acciones en espera  ${opening?'⌄':'›'}`;if(opening && !body.dataset.loaded){renderTasks(body.id,items);body.dataset.loaded='true';}});
     section.append(heading,body);root.append(section);
   });
 }
@@ -1643,6 +1657,7 @@ function renderProjects() {
     toggle.type = 'button';
     toggle.className = 'project-toggle';
     toggle.setAttribute('aria-expanded', 'false');
+    toggle.title='Desplegar o contraer este proyecto';
 
     const name = document.createElement('span');
     name.textContent = project.name + (project.status === 'completed' ? ' (completado)' : '');
@@ -1656,6 +1671,9 @@ function renderProjects() {
 
     const details = document.createElement('div');
     details.className = 'project-details hidden';
+    const detailsId='project-details-'+project.id;
+    details.id=detailsId;
+    toggle.setAttribute('aria-controls',detailsId);
 
     const taskList = document.createElement('div');
     taskList.id = 'project-tasks-' + project.id;
@@ -1685,7 +1703,7 @@ function renderProjects() {
       details.classList.toggle('hidden', !opening);
       toggle.setAttribute('aria-expanded', String(opening));
       count.textContent = `${pendingCount} pendientes · ${completedCount} realizadas  ${opening ? '⌄' : '›'}`;
-      if (opening) renderTasks(taskList.id, projectTasks);
+      if (opening && !details.dataset.loaded) { renderTasks(taskList.id, projectTasks); details.dataset.loaded='true'; }
     });
 
     card.append(heading, details);
@@ -2226,7 +2244,7 @@ function renderGlobalTaskSearch() {
     const info=document.createElement('div');const title=document.createElement('strong');title.textContent=task.title||'Sin título';
     const project=projects.find(p=>p.id===task.project_id)?.name||'Sin proyecto';
     const context=contexts.find(c=>c.id===task.context_id)?.name||'Sin contexto';
-    const status={inbox:'Bandeja',active:'Activa',scheduled:'Programada',waiting:'En espera',completed:'Realizada',archived:'Archivada'}[task.status]||task.status;
+    const status=taskStatusLabel(task.status);
     const meta=document.createElement('small');meta.textContent=`${status} · ${project} · ${context}`;info.append(title,meta);
     row.tabIndex=0;row.setAttribute('role','button');row.setAttribute('aria-label','Abrir '+(task.title||'tarea'));
     row.addEventListener('click',()=>openTaskDetails(task.id));row.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openTaskDetails(task.id);}});
