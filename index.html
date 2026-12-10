@@ -255,7 +255,7 @@ h3{font-size:15px;color:#526b99}
 <header>
 <div class="header-brand"><h1>Mi GTD</h1></div>
 <p class="header-tagline">Tu Sistema Personal de Organización</p>
-<span class="header-version" id="appVersion">Versión 0.9.16</span>
+<span class="header-version" id="appVersion">Versión 0.9.17</span>
 </header>
 
 <main>
@@ -1689,7 +1689,6 @@ function renderWaitingTasks() {
     toggle.append(label,count);
     const edit=iconButton('edit','Cambiar nombre de esta espera','secondary',async()=>{const next=prompt('Nuevo nombre para esta espera:',person==='Sin responsable indicado'?'':person);if(next===null)return;const clean=next.trim();if(!clean){alert('El nombre no puede estar vacío.');return;}if(clean===person)return;let updateQuery=supabase.from('tasks').update({waiting_for:clean,updated_at:new Date().toISOString()}).eq('workspace_id',workspaceId).eq('status','waiting');if(person==='Sin responsable indicado')updateQuery=updateQuery.or('waiting_for.is.null,waiting_for.eq.');else updateQuery=updateQuery.eq('waiting_for',person);const {error}=await updateQuery;if(error){errorMessage(error);return;}await loadAll();if(currentView==='waiting')renderWaitingTasks();});
     const archive=iconButton('archive','Archivar esta persona o entidad y sus acciones en espera','secondary',async()=>{
-      if(!confirm('¿Archivar «'+person+'» y pasar sus '+items.length+' acciones en espera al Historial? Las tareas se conservarán y podrás reactivarlas desde allí.'))return;
       archive.disabled=true;let query=supabase.from('tasks').update({status:'archived',updated_at:new Date().toISOString()}).eq('workspace_id',workspaceId).eq('status','waiting');
       if(person==='Sin responsable indicado')query=query.or('waiting_for.is.null,waiting_for.eq.');else query=query.eq('waiting_for',person);
       const {error}=await query;if(error){archive.disabled=false;errorMessage(error);return;}await loadAll();if(currentView==='waiting')renderWaitingTasks();
@@ -1738,7 +1737,15 @@ function renderHistory() {
           .eq('id',task.id).eq('workspace_id',workspaceId).eq('status','archived');
         if(error){restore.disabled=false;errorMessage(error);return;}await loadAll();
       });
-      actions.append(restore);row.append(title,meta,actions);archivedRoot.append(row);
+      const remove=iconButton('trash','Eliminar definitivamente esta tarea','red',async()=>{
+        if(!confirm('¿Eliminar definitivamente «'+(task.title||'Tarea sin título')+'»? Esta acción no se puede deshacer.'))return;
+        remove.disabled=true;
+        const {error:tagError}=await supabase.from('task_tags').delete().eq('task_id',task.id);
+        if(tagError){remove.disabled=false;errorMessage(tagError);return;}
+        const {error}=await supabase.from('tasks').delete().eq('id',task.id).eq('workspace_id',workspaceId).eq('status','archived');
+        if(error){remove.disabled=false;errorMessage(error);return;}await loadAll();
+      });
+      actions.append(restore,remove);row.append(title,meta,actions);archivedRoot.append(row);
     });
   }
   if(archivedProjectsRoot){
@@ -1755,7 +1762,15 @@ function renderHistory() {
           .eq('workspace_id',workspaceId).eq('project_id',project.id).eq('status','archived');
         if(taskError){errorMessage(taskError);return;}await loadAll();
       });
-      row.append(name,restore);archivedProjectsRoot.append(row);
+      const remove=iconButton('trash','Eliminar definitivamente este proyecto','red',async()=>{
+        if(!confirm('¿Eliminar definitivamente el proyecto «'+project.name+'»? Sus tareas se conservarán en el Historial, pero dejarán de estar vinculadas al proyecto.'))return;
+        remove.disabled=true;
+        const {error:detachError}=await supabase.from('tasks').update({project_id:null,updated_at:new Date().toISOString()}).eq('workspace_id',workspaceId).eq('project_id',project.id);
+        if(detachError){remove.disabled=false;errorMessage(detachError);return;}
+        const {error}=await supabase.from('projects').delete().eq('id',project.id).eq('workspace_id',workspaceId).eq('status','archived');
+        if(error){remove.disabled=false;errorMessage(error);return;}await loadAll();
+      });
+      row.append(name,restore,remove);archivedProjectsRoot.append(row);
     });
   }
   const archivedAreas=areas.filter(item=>item.archived_at);
@@ -1768,7 +1783,17 @@ function renderHistory() {
         restore.disabled=true;const {error}=await supabase.from('areas').update({archived_at:null}).eq('id',area.id).eq('workspace_id',workspaceId);
         if(error){restore.disabled=false;errorMessage(error);return;}await loadAll();
       });
-      row.append(name,restore);archivedAreasRoot.append(row);
+      const remove=iconButton('trash','Eliminar definitivamente esta área','red',async()=>{
+        if(!confirm('¿Eliminar definitivamente el área «'+area.name+'»? Los proyectos y tareas vinculados se conservarán, pero quedarán sin área.'))return;
+        remove.disabled=true;
+        const {error:projectError}=await supabase.from('projects').update({area_id:null}).eq('workspace_id',workspaceId).eq('area_id',area.id);
+        if(projectError){remove.disabled=false;errorMessage(projectError);return;}
+        const {error:taskError}=await supabase.from('tasks').update({area_id:null}).eq('workspace_id',workspaceId).eq('area_id',area.id);
+        if(taskError){remove.disabled=false;errorMessage(taskError);return;}
+        const {error}=await supabase.from('areas').delete().eq('id',area.id).eq('workspace_id',workspaceId).not('archived_at','is',null);
+        if(error){remove.disabled=false;errorMessage(error);return;}await loadAll();
+      });
+      row.append(name,restore,remove);archivedAreasRoot.append(row);
     });
   }
   const archivedContexts=contexts.filter(item=>item.archived_at);
@@ -1781,7 +1806,15 @@ function renderHistory() {
         restore.disabled=true;const {error}=await supabase.from('contexts').update({archived_at:null}).eq('id',context.id).eq('workspace_id',workspaceId);
         if(error){restore.disabled=false;errorMessage(error);return;}await loadAll();
       });
-      row.append(name,restore);archivedContextsRoot.append(row);
+      const remove=iconButton('trash','Eliminar definitivamente este contexto','red',async()=>{
+        if(!confirm('¿Eliminar definitivamente el contexto «'+context.name+'»? Las tareas vinculadas se conservarán, pero quedarán sin contexto.'))return;
+        remove.disabled=true;
+        const {error:taskError}=await supabase.from('tasks').update({context_id:null}).eq('workspace_id',workspaceId).eq('context_id',context.id);
+        if(taskError){remove.disabled=false;errorMessage(taskError);return;}
+        const {error}=await supabase.from('contexts').delete().eq('id',context.id).eq('workspace_id',workspaceId).not('archived_at','is',null);
+        if(error){remove.disabled=false;errorMessage(error);return;}await loadAll();
+      });
+      row.append(name,restore,remove);archivedContextsRoot.append(row);
     });
   }
   completed.forEach(task => {
@@ -1961,7 +1994,6 @@ function renderAreas() {
     const archive=iconButton('archive','Archivar área','secondary',async()=>{
       const linkedProjects=projects.filter(p=>p.area_id===area.id&&p.status!=='archived').length;
       const linkedTasks=tasks.filter(t=>t.area_id===area.id&&t.status!=='archived').length;
-      if(!confirm('¿Archivar el área «'+area.name+'»? No se borrarán las tareas ni los proyectos vinculados ('+linkedProjects+' proyectos y '+linkedTasks+' tareas). Dejará de aparecer en los selectores.'))return;
       archive.disabled=true;const {error}=await supabase.from('areas').update({archived_at:new Date().toISOString()}).eq('id',area.id).eq('workspace_id',workspaceId).is('archived_at',null);
       if(error){archive.disabled=false;errorMessage(error);return;}await loadAll();
     });
@@ -1987,7 +2019,6 @@ function renderContexts() {
     });
     const archive=iconButton('archive','Archivar contexto','secondary',async()=>{
       const linkedTasks=tasks.filter(t=>t.context_id===context.id&&t.status!=='archived').length;
-      if(!confirm('¿Archivar el contexto «'+context.name+'»? No se borrarán las tareas vinculadas ('+linkedTasks+' tareas). Dejará de aparecer en los selectores.'))return;
       archive.disabled=true;const {error}=await supabase.from('contexts').update({archived_at:new Date().toISOString()}).eq('id',context.id).eq('workspace_id',workspaceId).is('archived_at',null);
       if(error){archive.disabled=false;errorMessage(error);return;}await loadAll();
     });
