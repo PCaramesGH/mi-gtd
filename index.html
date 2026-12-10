@@ -102,7 +102,7 @@ h3{font-size:15px;color:#526b99}
 .date-editor{max-width:280px;margin-top:8px}
 .project-card{border:1px solid #dfe7f4;border-radius:10px;margin:9px 0;overflow:hidden}.project-heading{display:flex;align-items:center;gap:6px;padding:6px;background:#edf3ff}.project-heading .project-toggle{flex:1 1 auto;min-width:0}.project-heading>.icon-button{align-self:center;flex:0 0 36px;margin:0}
 .project-toggle{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;background:#edf3ff;color:#294575;padding:12px;font-weight:600}
-.project-details{padding:10px 12px;background:#fff}
+.project-details{padding:10px 12px;background:#fff}.weekly-project-link{border:0;background:transparent;color:#2457c5;padding:0;text-align:left;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}.weekly-project-inline{margin:7px 0 2px 10px;padding:8px 10px;border-left:3px solid #d5e1f7;background:#f7f9fd;border-radius:6px}.weekly-project-task{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #e5eaf2}.weekly-project-task:last-child{border-bottom:0}.weekly-project-task-link{border:0;background:transparent;padding:0;color:#294575;text-align:left;cursor:pointer;font:inherit}.weekly-project-task small{color:#667085;white-space:nowrap}
 .project-count{font-size:12px;color:#64748b;font-weight:400}
 
 
@@ -229,7 +229,7 @@ h3{font-size:15px;color:#526b99}
 <header>
 <div class="header-brand"><h1>Mi GTD</h1></div>
 <p class="header-tagline">Tu Sistema Personal de Organización</p>
-<span class="header-version" id="appVersion">Versión 0.9.7</span>
+<span class="header-version" id="appVersion">Versión 0.9.8</span>
 </header>
 
 <main>
@@ -784,6 +784,30 @@ function weeklyItemsFor(key) {
   if(key==='stale')return {title:'Proyectos sin actividad reciente',items:d.projectInfo.stale.map(p=>({project:p,reason:'Sin actividad en más de 30 días'})),kind:'projects'};
   return {title:'Revisión',items:[],kind:'tasks'};
 }
+function appendWeeklyProjectLink(parent, projectId, projectName) {
+  const title=document.createElement('button');
+  title.type='button';title.className='weekly-project-link';title.textContent=projectName;
+  title.setAttribute('aria-expanded','false');
+  const detail=document.createElement('div');detail.className='weekly-project-inline hidden';
+  title.addEventListener('click',()=>{
+    const opening=detail.classList.contains('hidden');
+    detail.classList.toggle('hidden',!opening);title.setAttribute('aria-expanded',String(opening));
+    if(opening && !detail.dataset.loaded){
+      const related=tasks.filter(t=>t.project_id===projectId && t.status!=='archived')
+        .sort((a,b)=>(a.status==='completed')-(b.status==='completed')||(a.title||'').localeCompare(b.title||'','es'));
+      if(!related.length){const empty=document.createElement('p');empty.className='small';empty.textContent='Este proyecto no tiene tareas.';detail.append(empty);}
+      related.forEach(task=>{
+        const row=document.createElement('div');row.className='weekly-project-task';
+        const open=document.createElement('button');open.type='button';open.className='weekly-project-task-link';open.textContent=task.title||'Tarea sin título';
+        open.addEventListener('click',()=>{closeWeeklyModal();openTaskDetails(task.id);});
+        const meta=document.createElement('small');meta.textContent=({inbox:'Bandeja',active:'Activa',scheduled:'Programada',waiting:'En espera',completed:'Realizada',archived:'Archivada'}[task.status]||task.status||'');
+        row.append(open,meta);detail.append(row);
+      });
+      detail.dataset.loaded='true';
+    }
+  });
+  parent.append(title,detail);
+}
 function openWeeklyModal(key) {
   const result=weeklyItemsFor(key);$('weeklyModalTitle').textContent=result.title;
   const body=$('weeklyModalBody');body.innerHTML='';
@@ -791,10 +815,8 @@ function openWeeklyModal(key) {
   result.items.forEach(item=>{
     const wrap=document.createElement('div');wrap.className='weekly-modal-item';
     if(result.kind==='projects'){
-      const p=item.project || item;const title=document.createElement('strong');title.textContent=p.name;
-      const info=document.createElement('small');info.textContent=item.reason || 'Proyecto activo';wrap.append(title,info);
-      const acts=document.createElement('div');acts.className='weekly-modal-actions';
-      const go=document.createElement('button');go.type='button';go.textContent='Ver proyectos';go.onclick=()=>{closeWeeklyModal();document.querySelector('[data-view="projects"]').click();};acts.append(go);
+      const p=item.project || item;appendWeeklyProjectLink(wrap,p.id,p.name);
+      const info=document.createElement('small');info.textContent=item.reason || 'Proyecto activo';wrap.append(info);
       const decision=document.createElement('button');decision.type='button';decision.className='secondary';
       const marked=(weeklyReview?.phases?.projects?.needsDecisionProjectIds||[]).includes(p.id);
       decision.textContent=marked?'Quitar marca de decisión':'Marcar necesita decisión';
@@ -808,7 +830,7 @@ function openWeeklyModal(key) {
       acts.append(decision);wrap.append(acts);
     } else {
       const title=document.createElement('strong');title.textContent=item.title || 'Tarea sin título';
-      const details=document.createElement('small');const project=projects.find(p=>p.id===item.project_id);details.textContent=[item.status==='waiting'?'En espera':'Estado: '+item.status,item.waiting_for?'Esperando a: '+item.waiting_for:'',item.status==='waiting'?'En espera desde: '+new Date(item.updated_at||item.created_at||Date.now()).toLocaleDateString('es-ES'):'',project?'Proyecto: '+project.name:'',item.due_at?'Vence: '+String(item.due_at).slice(0,10):'',item.available_from?'Disponible: '+String(item.available_from).slice(0,10):''].filter(Boolean).join(' · ');
+      const details=document.createElement('small');const project=projects.find(p=>p.id===item.project_id);details.textContent=[item.status==='waiting'?'En espera':'Estado: '+({active:'Activa',scheduled:'Programada',inbox:'Bandeja',completed:'Realizada',archived:'Archivada'}[item.status]||item.status),item.waiting_for?'Esperando a: '+item.waiting_for:'',item.status==='waiting'?'En espera desde: '+new Date(item.updated_at||item.created_at||Date.now()).toLocaleDateString('es-ES'):'',project?'Proyecto: '+project.name:'',item.due_at?'Vence: '+String(item.due_at).slice(0,10):'',item.available_from?'Disponible: '+String(item.available_from).slice(0,10):''].filter(Boolean).join(' · ');
       const acts=document.createElement('div');acts.className='weekly-modal-actions';const edit=document.createElement('button');edit.type='button';edit.textContent='Abrir tarea';edit.onclick=()=>{closeWeeklyModal();openTaskDetails(item.id);};acts.append(edit);wrap.append(title,details,acts);
     }
     body.append(wrap);
@@ -940,7 +962,7 @@ async function loadWeeklyHistory() {
     const newIds=new Set(newer.map(p=>p.id));
     older.filter(p=>!newIds.has(p.id)).forEach(p=>changes.push({name:p.name,detail:'Ya no figura entre los proyectos activos.'}));
     if(!changes.length){const p=document.createElement('p');p.className='small';p.textContent='No se detectan cambios en los proyectos entre estas dos revisiones.';list.append(p);}
-    else changes.forEach(change=>{const line=document.createElement('p');line.className='small';line.style.margin='5px 0';const name=document.createElement('strong');name.textContent=change.name+': ';line.append(name,document.createTextNode(change.detail));list.append(line);});
+    else changes.forEach(change=>{const line=document.createElement('div');line.className='small';line.style.margin='5px 0';const projectRef=newer.find(p=>p.name===change.name)||older.find(p=>p.name===change.name);if(projectRef?.id)appendWeeklyProjectLink(line,projectRef.id,change.name);else{const name=document.createElement('strong');name.textContent=change.name;line.append(name);}const detail=document.createElement('span');detail.textContent=': '+change.detail;line.append(detail);list.append(line);});
     section.append(heading,list);root.append(section);
   } else if(data.filter(r=>r.completed_at).length>=2){
     const note=document.createElement('p');note.className='weekly-hint';note.textContent='La evolución detallada por proyecto estará disponible a partir de dos revisiones completadas con la nueva versión.';root.append(note);
@@ -1508,14 +1530,17 @@ function renderWaitingTasks() {
   const groups=new Map();
   waiting.forEach(task=>{const person=(task.waiting_for||'').trim()||'Sin responsable indicado';if(!groups.has(person))groups.set(person,[]);groups.get(person).push(task);});
   [...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0],'es')).forEach(([person,items],index)=>{
-    const section=document.createElement('section');section.className='action-group';
-    const heading=document.createElement('h3');heading.style.cssText='display:flex;align-items:center;gap:8px;justify-content:space-between';
+    const section=document.createElement('section');section.className='project-card';
+    const heading=document.createElement('div');heading.className='project-heading';
+    const toggle=document.createElement('button');toggle.type='button';toggle.className='project-toggle';toggle.setAttribute('aria-expanded','false');
     const label=document.createElement('span');label.textContent=person;label.style.flex='1';
-    const count=document.createElement('span');count.textContent=String(items.length);
+    const count=document.createElement('span');count.className='project-count';count.textContent=`${items.length} acciones en espera  ›`;
+    toggle.append(label,count);
     const edit=iconButton('edit','Cambiar nombre de esta espera','secondary',async()=>{const next=prompt('Nuevo nombre para esta espera:',person==='Sin responsable indicado'?'':person);if(next===null)return;const clean=next.trim();if(!clean){alert('El nombre no puede estar vacío.');return;}if(clean===person)return;let updateQuery=supabase.from('tasks').update({waiting_for:clean,updated_at:new Date().toISOString()}).eq('workspace_id',workspaceId).eq('status','waiting');if(person==='Sin responsable indicado')updateQuery=updateQuery.or('waiting_for.is.null,waiting_for.eq.');else updateQuery=updateQuery.eq('waiting_for',person);const {error}=await updateQuery;if(error){errorMessage(error);return;}await loadAll();if(currentView==='waiting')renderWaitingTasks();});
-    heading.append(label,count,edit);
-    const body=document.createElement('div');body.className='action-group-body';body.id='waiting-group-'+index;
-    section.append(heading,body);root.append(section);renderTasks(body.id,items);
+    heading.append(toggle,edit);
+    const body=document.createElement('div');body.className='project-details hidden';body.id='waiting-group-'+index;
+    toggle.addEventListener('click',()=>{const opening=body.classList.contains('hidden');body.classList.toggle('hidden',!opening);toggle.setAttribute('aria-expanded',String(opening));count.textContent=`${items.length} acciones en espera  ${opening?'⌄':'›'}`;if(opening)renderTasks(body.id,items);});
+    section.append(heading,body);root.append(section);
   });
 }
 
