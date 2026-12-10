@@ -130,6 +130,9 @@ h3{font-size:15px;color:#526b99}
 #signupForm h3{margin-top:0}
 @media(max-width:650px){.action-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}.action-toolbar select[multiple]{min-height:76px}.global-search-result{align-items:flex-start;flex-direction:column}}
 /* Próximas acciones: filtros, agrupación temporal y controles rápidos */
+.action-filter-details{margin:12px 0 10px;border:1px solid #dce5f2;border-radius:10px;background:#f8faff;padding:9px 11px}
+.action-filter-details>summary{cursor:pointer;font-size:13px;font-weight:650;color:#294575;list-style-position:inside}
+.action-filter-details[open]>summary{margin-bottom:5px}
 .action-toolbar{display:grid;grid-template-columns:repeat(5,minmax(125px,1fr));gap:8px;align-items:end;margin:14px 0 10px}
 .action-toolbar .field{min-width:0}
 .action-toolbar label{font-size:11px;font-weight:650}
@@ -252,7 +255,7 @@ h3{font-size:15px;color:#526b99}
 <header>
 <div class="header-brand"><h1>Mi GTD</h1></div>
 <p class="header-tagline">Tu Sistema Personal de Organización</p>
-<span class="header-version" id="appVersion">Versión 0.9.15</span>
+<span class="header-version" id="appVersion">Versión 0.9.16</span>
 </header>
 
 <main>
@@ -364,14 +367,17 @@ h3{font-size:15px;color:#526b99}
 <section id="view-actions" class="hidden">
 <h2>Próximas acciones</h2>
 <p class="small">Acciones disponibles, fechas próximas y seguimientos pendientes. Puedes combinar varios valores de cada filtro. En ordenador, mantén Ctrl (o Cmd en Mac) al seleccionar más de una opción.</p>
-<div class="action-toolbar">
-  <div class="field"><label for="actionContextFilter">Contexto (varios)</label><select id="actionContextFilter" multiple size="3"></select></div>
-  <div class="field"><label for="actionProjectFilter">Proyecto (varios)</label><select id="actionProjectFilter" multiple size="3"></select></div>
-  <div class="field"><label for="actionStatusFilter">Estado (varios)</label><select id="actionStatusFilter" multiple size="3"><option value="active">Activas</option><option value="scheduled">Programadas</option><option value="waiting">En espera</option></select></div>
-  <div class="field"><label for="actionDateFilter">Fecha (varias)</label><select id="actionDateFilter" multiple size="3"><option value="overdue">Vencidas</option><option value="today">Disponibles hoy</option><option value="future">Programadas más adelante</option><option value="nodate">Sin fecha</option><option value="waiting">En espera</option></select></div>
-  <div class="field"><label for="actionSort">Ordenar por</label><select id="actionSort"><option value="date">Fecha</option><option value="context">Contexto / prioridad</option><option value="project">Proyecto</option><option value="urgency">Urgencia de fecha límite</option></select></div>
-  <button type="button" id="clearActionFilters" class="secondary action-clear">Limpiar filtros</button>
-</div>
+<details id="actionFilterDetails" class="action-filter-details">
+  <summary>Filtros avanzados de búsqueda</summary>
+  <div class="action-toolbar">
+    <div class="field"><label for="actionContextFilter">Contexto (varios)</label><select id="actionContextFilter" multiple size="3"></select></div>
+    <div class="field"><label for="actionProjectFilter">Proyecto (varios)</label><select id="actionProjectFilter" multiple size="3"></select></div>
+    <div class="field"><label for="actionStatusFilter">Estado (varios)</label><select id="actionStatusFilter" multiple size="3"><option value="active">Activas</option><option value="scheduled">Programadas</option><option value="waiting">En espera</option></select></div>
+    <div class="field"><label for="actionDateFilter">Fecha (varias)</label><select id="actionDateFilter" multiple size="3"><option value="overdue">Vencidas</option><option value="today">Disponibles hoy</option><option value="future">Programadas más adelante</option><option value="nodate">Sin fecha</option><option value="waiting">En espera</option></select></div>
+    <div class="field"><label for="actionSort">Ordenar por</label><select id="actionSort"><option value="date">Fecha</option><option value="context">Contexto / prioridad</option><option value="project">Proyecto</option><option value="urgency">Urgencia de fecha límite</option></select></div>
+    <button type="button" id="clearActionFilters" class="secondary action-clear">Limpiar filtros</button>
+  </div>
+</details>
 <div class="action-view-toolbar">
   <label for="actionViewMode">Vista de próximas acciones</label>
   <select id="actionViewMode"><option value="list">Lista</option><option value="day">Día</option><option value="week">Semana</option><option value="month">Mes</option></select>
@@ -1152,8 +1158,8 @@ function openTaskDetails(taskId) {
   $('detailTitle').value = task.title || ''; $('detailNotes').value = task.notes || '';
   $('detailKind').value = task.kind || 'action'; $('detailStatus').value = task.status || 'inbox';
   $('detailProject').innerHTML = optionList(projects, task.project_id, 'Sin proyecto');
-  $('detailArea').innerHTML = optionList(areas, task.area_id, 'Sin área');
-  $('detailContext').innerHTML = optionList(contexts, task.context_id, 'Sin contexto');
+  $('detailArea').innerHTML = optionList(areas.filter(item=>!item.archived_at||item.id===task.area_id), task.area_id, 'Sin área');
+  $('detailContext').innerHTML = optionList(contexts.filter(item=>!item.archived_at||item.id===task.context_id), task.context_id, 'Sin contexto');
   $('detailWaiting').value = task.waiting_for || '';
   $('detailScheduled').value = task.available_from ? String(task.available_from).slice(0,10) : '';
   $('detailDue').value = task.due_at ? String(task.due_at).slice(0,10) : '';
@@ -1324,15 +1330,16 @@ function populateMultiFilter(select, items, selected, allLabel) {
   return valid;
 }
 function populateActionFilters() {
-  actionFilters.context=populateMultiFilter($('actionContextFilter'),contexts,actionFilters.context);
-  actionFilters.project=populateMultiFilter($('actionProjectFilter'),projects,actionFilters.project);
+  const activeContexts=contexts.filter(item=>!item.archived_at);
+  actionFilters.context=populateMultiFilter($('actionContextFilter'),activeContexts,actionFilters.context);
+  actionFilters.project=populateMultiFilter($('actionProjectFilter'),projects.filter(item=>item.status!=='archived'),actionFilters.project);
   setSelectedValues($('actionStatusFilter'),actionFilters.status);
   setSelectedValues($('actionDateFilter'),actionFilters.date);
   $('actionSort').value=actionFilters.sort;
 }
 function populateGlobalSearchFilters() {
-  globalSearchFilters.project=populateMultiFilter($('globalProjectFilter'),projects,globalSearchFilters.project);
-  globalSearchFilters.context=populateMultiFilter($('globalContextFilter'),contexts,globalSearchFilters.context);
+  globalSearchFilters.project=populateMultiFilter($('globalProjectFilter'),projects.filter(item=>item.status!=='archived'),globalSearchFilters.project);
+  globalSearchFilters.context=populateMultiFilter($('globalContextFilter'),contexts.filter(item=>!item.archived_at),globalSearchFilters.context);
   setSelectedValues($('globalStatusFilter'),globalSearchFilters.status);
   setSelectedValues($('globalDateFilter'),globalSearchFilters.date);
 }
@@ -1677,7 +1684,13 @@ function renderWaitingTasks() {
     const count=document.createElement('span');count.className='project-count';count.textContent=`${items.length} acciones en espera  ›`;
     toggle.append(label,count);
     const edit=iconButton('edit','Cambiar nombre de esta espera','secondary',async()=>{const next=prompt('Nuevo nombre para esta espera:',person==='Sin responsable indicado'?'':person);if(next===null)return;const clean=next.trim();if(!clean){alert('El nombre no puede estar vacío.');return;}if(clean===person)return;let updateQuery=supabase.from('tasks').update({waiting_for:clean,updated_at:new Date().toISOString()}).eq('workspace_id',workspaceId).eq('status','waiting');if(person==='Sin responsable indicado')updateQuery=updateQuery.or('waiting_for.is.null,waiting_for.eq.');else updateQuery=updateQuery.eq('waiting_for',person);const {error}=await updateQuery;if(error){errorMessage(error);return;}await loadAll();if(currentView==='waiting')renderWaitingTasks();});
-    heading.append(toggle,edit);
+    const archive=iconButton('archive','Archivar esta persona o entidad y sus acciones en espera','secondary',async()=>{
+      if(!confirm('¿Archivar «'+person+'» y pasar sus '+items.length+' acciones en espera al Historial? Las tareas se conservarán y podrás reactivarlas desde allí.'))return;
+      archive.disabled=true;let query=supabase.from('tasks').update({status:'archived',updated_at:new Date().toISOString()}).eq('workspace_id',workspaceId).eq('status','waiting');
+      if(person==='Sin responsable indicado')query=query.or('waiting_for.is.null,waiting_for.eq.');else query=query.eq('waiting_for',person);
+      const {error}=await query;if(error){archive.disabled=false;errorMessage(error);return;}await loadAll();if(currentView==='waiting')renderWaitingTasks();
+    });
+    heading.append(toggle,edit,archive);
     const body=document.createElement('div');body.className='project-details hidden';body.id='waiting-group-'+index;
     toggle.setAttribute('aria-controls',body.id);
     toggle.addEventListener('click',()=>{const opening=body.classList.contains('hidden');body.classList.toggle('hidden',!opening);toggle.setAttribute('aria-expanded',String(opening));count.textContent=`${items.length} acciones en espera  ${opening?'⌄':'›'}`;if(opening && !body.dataset.loaded){renderTasks(body.id,items);body.dataset.loaded='true';}});
@@ -1900,45 +1913,54 @@ function renderProjects() {
 function renderAreas() {
   const container = $('areasList');
   container.innerHTML = '';
-
-  areas.forEach(area => {
-    const row = document.createElement('div');
-    row.className = 'item';
-
-    const name = document.createElement('span');
-    name.textContent = area.name;
-
-    const count = tasks.filter(t => t.area_id === area.id).length;
-    const detail = document.createElement('small');
-    detail.textContent = count + ' tareas';
-
-    row.append(name, detail);
-    container.append(row);
+  const visible=areas.filter(area=>!area.archived_at);
+  visible.forEach(area => {
+    const row=document.createElement('div');row.className='item';
+    const name=document.createElement('span');name.textContent=area.name;name.style.flex='1';
+    const count=tasks.filter(t=>t.area_id===area.id).length;
+    const detail=document.createElement('small');detail.textContent=count+' tareas';
+    const edit=iconButton('edit','Cambiar nombre del área','secondary',async()=>{
+      const next=prompt('Nuevo nombre del área:',area.name);if(next===null)return;
+      const clean=next.trim();if(!clean){alert('El nombre del área no puede estar vacío.');return;}if(clean===area.name)return;
+      const {error}=await supabase.from('areas').update({name:clean}).eq('id',area.id).eq('workspace_id',workspaceId).is('archived_at',null);
+      if(error){errorMessage(error);return;}await loadAll();
+    });
+    const archive=iconButton('archive','Archivar área','secondary',async()=>{
+      const linkedProjects=projects.filter(p=>p.area_id===area.id&&p.status!=='archived').length;
+      const linkedTasks=tasks.filter(t=>t.area_id===area.id&&t.status!=='archived').length;
+      if(!confirm('¿Archivar el área «'+area.name+'»? No se borrarán las tareas ni los proyectos vinculados ('+linkedProjects+' proyectos y '+linkedTasks+' tareas). Dejará de aparecer en los selectores.'))return;
+      archive.disabled=true;const {error}=await supabase.from('areas').update({archived_at:new Date().toISOString()}).eq('id',area.id).eq('workspace_id',workspaceId).is('archived_at',null);
+      if(error){archive.disabled=false;errorMessage(error);return;}await loadAll();
+    });
+    row.append(name,detail,edit,archive);container.append(row);
   });
-
-  if (!areas.length) container.textContent = 'Todavía no tienes áreas.';
+  if(!visible.length)container.textContent='Todavía no tienes áreas activas.';
 }
 
 function renderContexts() {
   const container = $('contextsList');
   container.innerHTML = '';
-
-  contexts.forEach(context => {
-    const row = document.createElement('div');
-    row.className = 'item';
-
-    const name = document.createElement('span');
-    name.textContent = context.name;
-
-    const count = tasks.filter(t => t.context_id === context.id).length;
-    const detail = document.createElement('small');
-    detail.textContent = count + ' tareas';
-
-    row.append(name, detail);
-    container.append(row);
+  const visible=contexts.filter(context=>!context.archived_at);
+  visible.forEach(context => {
+    const row=document.createElement('div');row.className='item';
+    const name=document.createElement('span');name.textContent=context.name;name.style.flex='1';
+    const count=tasks.filter(t=>t.context_id===context.id).length;
+    const detail=document.createElement('small');detail.textContent=count+' tareas';
+    const edit=iconButton('edit','Cambiar nombre del contexto','secondary',async()=>{
+      const next=prompt('Nuevo nombre del contexto:',context.name);if(next===null)return;
+      const clean=next.trim();if(!clean){alert('El nombre del contexto no puede estar vacío.');return;}if(clean===context.name)return;
+      const {error}=await supabase.from('contexts').update({name:clean}).eq('id',context.id).eq('workspace_id',workspaceId).is('archived_at',null);
+      if(error){errorMessage(error);return;}await loadAll();
+    });
+    const archive=iconButton('archive','Archivar contexto','secondary',async()=>{
+      const linkedTasks=tasks.filter(t=>t.context_id===context.id&&t.status!=='archived').length;
+      if(!confirm('¿Archivar el contexto «'+context.name+'»? No se borrarán las tareas vinculadas ('+linkedTasks+' tareas). Dejará de aparecer en los selectores.'))return;
+      archive.disabled=true;const {error}=await supabase.from('contexts').update({archived_at:new Date().toISOString()}).eq('id',context.id).eq('workspace_id',workspaceId).is('archived_at',null);
+      if(error){archive.disabled=false;errorMessage(error);return;}await loadAll();
+    });
+    row.append(name,detail,edit,archive);container.append(row);
   });
-
-  if (!contexts.length) container.textContent = 'Todavía no tienes contextos.';
+  if(!visible.length)container.textContent='Todavía no tienes contextos activos.';
 }
 
 function startRealtime() {
