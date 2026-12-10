@@ -248,7 +248,7 @@ h3{font-size:15px;color:#526b99}
 <header>
 <div class="header-brand"><h1>Mi GTD</h1></div>
 <p class="header-tagline">Tu Sistema Personal de Organización</p>
-<span class="header-version" id="appVersion">Versión 0.9.11</span>
+<span class="header-version" id="appVersion">Versión 0.9.12</span>
 </header>
 
 <main>
@@ -406,9 +406,11 @@ h3{font-size:15px;color:#526b99}
 </section>
 
 <section id="view-history" class="hidden">
-<div class="history-heading"><h2>Historial de tareas completadas</h2><button id="clearHistory" type="button" class="red" title="Eliminar todas las tareas del historial">🗑 Borrar todo el historial</button></div>
-<p class="small">Consulta las tareas terminadas y corrige su fecha de finalización si es necesario.</p>
-<div id="historyTasks"></div>
+<div class="history-heading"><h2>Historial</h2><button id="clearHistory" type="button" class="red" title="Eliminar todas las tareas completadas">🗑 Borrar tareas completadas</button></div>
+<p class="small">Consulta las tareas completadas y archivadas. Puedes reactivar las tareas archivadas.</p>
+<h3>Tareas completadas</h3><div id="historyTasks"></div>
+<h3 style="margin-top:22px">Tareas archivadas</h3><div id="archivedTasks"></div>
+<h3 style="margin-top:22px">Proyectos archivados</h3><div id="archivedProjects"></div>
 </section>
 
 <section id="view-someday" class="hidden">
@@ -893,11 +895,25 @@ function openWeeklyModal(key) {
   $('weeklyModal').classList.remove('hidden');
 }
 function closeWeeklyModal(){$('weeklyModal').classList.add('hidden');}
+async function archiveProjectAndTasks(project){
+  const now=new Date().toISOString();
+  const {error:taskError}=await supabase.from('tasks').update({status:'archived',updated_at:now})
+    .eq('workspace_id',workspaceId).eq('project_id',project.id).not('status','in',['completed','archived']);
+  if(taskError){errorMessage(taskError);return false;}
+  const {error:projectError}=await supabase.from('projects').update({status:'archived',updated_at:now})
+    .eq('id',project.id).eq('workspace_id',workspaceId);
+  if(projectError){errorMessage(projectError);return false;}
+  return true;
+}
 async function updateProjectFromWeeklyReview(project,status,key){
   const label=status==='on_hold'?'poner en pausa':'archivar';
-  if(!confirm('¿Quieres '+label+' el proyecto «'+project.name+'»?'))return;
-  const {error}=await supabase.from('projects').update({status,updated_at:new Date().toISOString()}).eq('id',project.id).eq('workspace_id',workspaceId);
-  if(error){errorMessage(error);return;}
+  if(!confirm('¿Quieres '+label+' el proyecto «'+project.name+'»?'+(status==='archived'?' Sus acciones pendientes pasarán al historial. Las ya completadas seguirán constando como completadas.':'')))return;
+  if(status==='archived'){
+    if(!await archiveProjectAndTasks(project))return;
+  }else{
+    const {error}=await supabase.from('projects').update({status,updated_at:new Date().toISOString()}).eq('id',project.id).eq('workspace_id',workspaceId);
+    if(error){errorMessage(error);return;}
+  }
   closeWeeklyModal();await loadAll();await loadWeeklyReview();openWeeklyModal(key);
 }
 $('closeWeeklyModal').addEventListener('click',closeWeeklyModal);
@@ -1173,8 +1189,15 @@ $('taskDetailForm').addEventListener('submit', async e => {
   if (!updates.title) { alert('El título es obligatorio.'); return; }
   if (updates.recurrence_enabled && updates.recurrence_frequency==='weekly' && (!updates.recurrence_weekdays || !updates.recurrence_weekdays.length)) { alert('Selecciona al menos un día de la semana para la repetición semanal.'); return; }
   const btn=e.currentTarget.querySelector('button[type="submit"]'); btn.disabled=true;
-  const {error}=await supabase.from('tasks').update(updates).eq('id',id).eq('workspace_id',workspaceId); btn.disabled=false;
-  if(error){errorMessage(error);return;} clearMessage();closeTaskDetails();if(status==='completed' && task.status!=='completed'){await completeTaskAndRepeat({...task,...updates});}else{await loadAll();}
+  try{
+    const {data,error}=await supabase.from('tasks').update(updates).eq('id',id).eq('workspace_id',workspaceId).select('id').maybeSingle();
+    if(error){errorMessage(error);return;}
+    if(!data){errorMessage(new Error('No se ha encontrado la tarea en tu espacio de trabajo. No se han aplicado los cambios.'));return;}
+    clearMessage();closeTaskDetails();
+    if(status==='completed' && task.status!=='completed'){await completeTaskAndRepeat({...task,...updates});}
+    else{await loadAll();}
+  }catch(error){errorMessage(error);}
+  finally{btn.disabled=false;}
 });
 
 function populatePdfExportFilters() {
@@ -1650,12 +1673,52 @@ function renderHistory() {
   const container = $('historyTasks');
   if (!container) return;
   container.innerHTML = '';
+  const archivedRoot=$('archivedTasks'), archivedProjectsRoot=$('archivedProjects');
+  if(archivedRoot)archivedRoot.innerHTML='';
+  if(archivedProjectsRoot)archivedProjectsRoot.innerHTML='';
+  const archived=tasks.filter(t=>t.status==='archived').sort((a,b)=>(b.updated_at||'').localeCompare(a.updated_at||''));
+  const archivedProjects=projects.filter(p=>p.status==='archived').sort((a,b)=>(b.updated_at||'').localeCompare(a.updated_at||''));
   const completed = tasks.filter(t => t.status === 'completed')
     .sort((a, b) => (b.completed_at || '').localeCompare(a.completed_at || ''));
   $('clearHistory').disabled = completed.length === 0;
   if (!completed.length) {
     container.textContent = 'Todavía no hay tareas completadas.';
     return;
+  }
+  if(archivedRoot){
+    if(!archived.length)archivedRoot.textContent='No hay tareas archivadas.';
+    archived.forEach(task=>{
+      const row=document.createElement('div');row.className='task history-task-row';
+      const title=document.createElement('div');title.className='task-title';title.textContent=task.title||'Tarea sin título';
+      const meta=document.createElement('small');meta.className='small';
+      const project=projects.find(p=>p.id===task.project_id);meta.textContent=(project?'Proyecto: '+project.name+' · ':'')+'Archivada';
+      const actions=document.createElement('div');actions.className='history-task-actions';
+      const restore=iconButton('rotate-ccw','Reactivar tarea','secondary',async()=>{
+        restore.disabled=true;
+        const nextStatus=task.kind==='waiting_for'?'waiting':'active';
+        const {error}=await supabase.from('tasks').update({status:nextStatus,updated_at:new Date().toISOString()})
+          .eq('id',task.id).eq('workspace_id',workspaceId).eq('status','archived');
+        if(error){restore.disabled=false;errorMessage(error);return;}await loadAll();
+      });
+      actions.append(restore);row.append(title,meta,actions);archivedRoot.append(row);
+    });
+  }
+  if(archivedProjectsRoot){
+    if(!archivedProjects.length)archivedProjectsRoot.textContent='No hay proyectos archivados.';
+    archivedProjects.forEach(project=>{
+      const row=document.createElement('div');row.className='item';
+      const name=document.createElement('span');name.textContent=project.name;
+      const restore=iconButton('rotate-ccw','Restaurar proyecto y sus acciones archivadas','secondary',async()=>{
+        if(!confirm('¿Restaurar «'+project.name+'» y reactivar sus acciones archivadas?'))return;
+        restore.disabled=true;const now=new Date().toISOString();
+        const {error}=await supabase.from('projects').update({status:'active',updated_at:now}).eq('id',project.id).eq('workspace_id',workspaceId);
+        if(error){restore.disabled=false;errorMessage(error);return;}
+        const {error:taskError}=await supabase.from('tasks').update({status:'active',updated_at:now})
+          .eq('workspace_id',workspaceId).eq('project_id',project.id).eq('status','archived');
+        if(taskError){errorMessage(taskError);return;}await loadAll();
+      });
+      row.append(name,restore);archivedProjectsRoot.append(row);
+    });
   }
   completed.forEach(task => {
     const row = document.createElement('div');
@@ -1721,6 +1784,7 @@ function renderProjects() {
   }
 
   projects.forEach(project => {
+    if(project.status==='archived')return;
     const projectTasks = tasks.filter(t => t.project_id === project.id && t.status !== 'archived');
     const pendingCount = projectTasks.filter(t => t.status !== 'completed').length;
     const completedCount = projectTasks.filter(t => t.status === 'completed').length;
@@ -1736,7 +1800,8 @@ function renderProjects() {
     toggle.title='Desplegar o contraer este proyecto';
 
     const name = document.createElement('span');
-    name.textContent = project.name + (project.status === 'completed' ? ' (completado)' : '');
+    const projectStateLabel=project.status==='completed'?' (completado)':project.status==='on_hold'?' (pausado)':'';
+    name.textContent = project.name + projectStateLabel;
 
     const count = document.createElement('span');
     count.className = 'project-count';
@@ -1774,7 +1839,14 @@ function renderProjects() {
     projectAction.style.marginTop = '0';
     projectAction.classList.add('project-status-action');
     projectAction.title = project.status === 'active' ? 'Completar proyecto' : 'Reactivar proyecto';
-    heading.append(projectAction);
+    const archiveProjectButton=iconButton('archive','Archivar proyecto y pasar sus acciones pendientes al historial','secondary',async()=>{
+      if(!confirm('¿Archivar «'+project.name+'»? Sus acciones pendientes pasarán al historial. Las acciones completadas conservarán su estado.'))return;
+      archiveProjectButton.disabled=true;
+      const ok=await archiveProjectAndTasks(project);
+      if(!ok){archiveProjectButton.disabled=false;return;}
+      await loadAll();
+    });
+    heading.append(projectAction,archiveProjectButton);
 
     toggle.addEventListener('click', () => {
       const opening = details.classList.contains('hidden');
