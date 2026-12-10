@@ -909,7 +909,7 @@ function renderWeeklyReport() {
   root.classList.remove('hidden');root.innerHTML='<strong>Informe de cierre semanal</strong><p class="weekly-hint">Resumen de actividad y estado del sistema al finalizar la revisión.</p>';
   if(!d){const p=document.createElement('p');p.className='small';p.textContent='Esta revisión se completó antes de activar el informe detallado.';root.append(p);return;}
   const grid=document.createElement('div');grid.className='weekly-metrics';
-  [['Tareas nuevas capturadas',d.tasksCapturedInPeriod],['Tareas completadas',d.tasksCompletedInPeriod],['Proyectos revisados',d.projectsReviewed],['Proyectos activos',d.activeProjects],['Sin próxima acción',d.projectsWithoutNext],['En espera',d.waiting],['En espera >14 días',d.staleWaiting],['Vencidas',d.overdue],['Ideas en Algún día / Tal vez',d.someday],['Tareas con fecha de ejecución',d.executionDatesInUse]].forEach(([label,value])=>{const box=document.createElement('div');box.className='weekly-metric';const n=document.createElement('strong');n.textContent=Number(value)||0;const l=document.createElement('span');l.textContent=label;box.append(n,l);grid.append(box);});
+  [['Tareas nuevas capturadas',d.tasksCapturedInPeriod],['Tareas completadas',d.tasksCompletedInPeriod],['Proyectos revisados',d.projectsReviewed],['Proyectos activos',d.activeProjects],['Sin próxima acción',d.projectsWithoutNext],['En espera',d.waiting],['En espera >14 días',d.staleWaiting],['Vencidas',d.overdue],['Ideas capturadas esta semana',d.ideasCapturedInPeriod],['Ideas en Algún día / Tal vez',d.someday],['Tareas con fecha de ejecución',d.executionDatesInUse]].forEach(([label,value])=>{const box=document.createElement('div');box.className='weekly-metric';const n=document.createElement('strong');n.textContent=Number(value)||0;const l=document.createElement('span');l.textContent=label;box.append(n,l);grid.append(box);});
   root.append(grid);
   const phaseNotes=(d.phaseNotes||[]).filter(x=>x.note&&x.note.trim());
   const notes=d.weeklyNotes||'';
@@ -997,6 +997,7 @@ async function saveWeeklyChanges(data=weeklyPhaseData(), completed=false) {
     projectsReviewed:projectStates.length,projectsWithoutNext:snapshot.projectInfo.withoutNext.length,
     waiting:snapshot.waiting.length,staleWaiting:snapshot.staleWaiting.length,someday:snapshot.someday.length,
     tasksCapturedInPeriod:tasks.filter(t=>isInReviewPeriod(t.created_at)).length,
+    ideasCapturedInPeriod:tasks.filter(t=>t.kind==='someday_maybe' && isInReviewPeriod(t.created_at)).length,
     tasksCompletedInPeriod:tasks.filter(t=>t.status==='completed' && isInReviewPeriod(t.completed_at)).length,
     executionDatesInUse:tasks.filter(t=>!!t.scheduled_at && !['completed','archived'].includes(t.status)).length,
     phasesCompleted:WEEKLY_PHASES.filter(p=>data[p.id]?.done).length,
