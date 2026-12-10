@@ -421,6 +421,8 @@ h3{font-size:15px;color:#526b99}
 <h3>Tareas completadas</h3><div id="historyTasks"></div>
 <h3 style="margin-top:22px">Tareas archivadas</h3><div id="archivedTasks"></div>
 <h3 style="margin-top:22px">Proyectos archivados</h3><div id="archivedProjects"></div>
+<h3 style="margin-top:22px">Áreas archivadas</h3><div id="archivedAreas"></div>
+<h3 style="margin-top:22px">Contextos archivados</h3><div id="archivedContexts"></div>
 </section>
 
 <section id="view-someday" class="hidden">
@@ -1225,10 +1227,12 @@ $('taskDetailForm').addEventListener('submit', async e => {
 function populatePdfExportFilters() {
   const project=$('pdfProject'), context=$('pdfContext');
   const oldProjects=selectedValues(project), oldContexts=selectedValues(context);
-  project.innerHTML=projects.map(p=>`<option value="${escapeText(p.id)}">${escapeText(p.name)}</option>`).join('');
-  context.innerHTML=contexts.map(c=>`<option value="${escapeText(c.id)}">${escapeText(c.name)}</option>`).join('');
-  setSelectedValues(project,oldProjects.filter(id=>projects.some(p=>p.id===id)));
-  setSelectedValues(context,oldContexts.filter(id=>contexts.some(c=>c.id===id)));
+  const activeProjects=projects.filter(p=>p.status!=='archived');
+  const activeContexts=contexts.filter(c=>!c.archived_at);
+  project.innerHTML=activeProjects.map(p=>`<option value="${escapeText(p.id)}">${escapeText(p.name)}</option>`).join('');
+  context.innerHTML=activeContexts.map(c=>`<option value="${escapeText(c.id)}">${escapeText(c.name)}</option>`).join('');
+  setSelectedValues(project,oldProjects.filter(id=>activeProjects.some(p=>p.id===id)));
+  setSelectedValues(context,oldContexts.filter(id=>activeContexts.some(c=>c.id===id)));
 }
 function pdfDate(value) {
   if(!value)return '—';
@@ -1703,8 +1707,11 @@ function renderHistory() {
   if (!container) return;
   container.innerHTML = '';
   const archivedRoot=$('archivedTasks'), archivedProjectsRoot=$('archivedProjects');
+  const archivedAreasRoot=$('archivedAreas'), archivedContextsRoot=$('archivedContexts');
   if(archivedRoot)archivedRoot.innerHTML='';
   if(archivedProjectsRoot)archivedProjectsRoot.innerHTML='';
+  if(archivedAreasRoot)archivedAreasRoot.innerHTML='';
+  if(archivedContextsRoot)archivedContextsRoot.innerHTML='';
   const archived=tasks.filter(t=>t.status==='archived').sort((a,b)=>(b.updated_at||'').localeCompare(a.updated_at||''));
   const archivedProjects=projects.filter(p=>p.status==='archived').sort((a,b)=>(b.updated_at||'').localeCompare(a.updated_at||''));
   const completed = tasks.filter(t => t.status === 'completed')
@@ -1749,6 +1756,32 @@ function renderHistory() {
         if(taskError){errorMessage(taskError);return;}await loadAll();
       });
       row.append(name,restore);archivedProjectsRoot.append(row);
+    });
+  }
+  const archivedAreas=areas.filter(item=>item.archived_at);
+  if(archivedAreasRoot){
+    if(!archivedAreas.length)archivedAreasRoot.textContent='No hay áreas archivadas.';
+    archivedAreas.forEach(area=>{
+      const row=document.createElement('div');row.className='item';
+      const name=document.createElement('span');name.textContent=area.name;name.style.flex='1';
+      const restore=iconButton('rotate-ccw','Restaurar área','secondary',async()=>{
+        restore.disabled=true;const {error}=await supabase.from('areas').update({archived_at:null}).eq('id',area.id).eq('workspace_id',workspaceId);
+        if(error){restore.disabled=false;errorMessage(error);return;}await loadAll();
+      });
+      row.append(name,restore);archivedAreasRoot.append(row);
+    });
+  }
+  const archivedContexts=contexts.filter(item=>item.archived_at);
+  if(archivedContextsRoot){
+    if(!archivedContexts.length)archivedContextsRoot.textContent='No hay contextos archivados.';
+    archivedContexts.forEach(context=>{
+      const row=document.createElement('div');row.className='item';
+      const name=document.createElement('span');name.textContent=context.name;name.style.flex='1';
+      const restore=iconButton('rotate-ccw','Restaurar contexto','secondary',async()=>{
+        restore.disabled=true;const {error}=await supabase.from('contexts').update({archived_at:null}).eq('id',context.id).eq('workspace_id',workspaceId);
+        if(error){restore.disabled=false;errorMessage(error);return;}await loadAll();
+      });
+      row.append(name,restore);archivedContextsRoot.append(row);
     });
   }
   completed.forEach(task => {
