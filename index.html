@@ -827,7 +827,7 @@ function openWeeklyModal(key) {
         phaseData.projects.needsDecisionProjectIds=[...ids];
         await saveWeeklyChanges(phaseData);renderWeeklyPhases();openWeeklyModal(key);
       };
-      acts.append(decision);wrap.append(acts);
+      wrap.append(decision);
     } else {
       const title=document.createElement('strong');title.textContent=item.title || 'Tarea sin título';
       const details=document.createElement('small');const project=projects.find(p=>p.id===item.project_id);details.textContent=[item.status==='waiting'?'En espera':'Estado: '+({active:'Activa',scheduled:'Programada',inbox:'Bandeja',completed:'Realizada',archived:'Archivada'}[item.status]||item.status),item.waiting_for?'Esperando a: '+item.waiting_for:'',item.status==='waiting'?'En espera desde: '+new Date(item.updated_at||item.created_at||Date.now()).toLocaleDateString('es-ES'):'',project?'Proyecto: '+project.name:'',item.due_at?'Vence: '+String(item.due_at).slice(0,10):'',item.available_from?'Disponible: '+String(item.available_from).slice(0,10):''].filter(Boolean).join(' · ');
@@ -949,7 +949,7 @@ async function loadWeeklyHistory() {
     const changes=[];
     newer.forEach(project=>{
       const previous=oldById.get(project.id);
-      if(!previous){changes.push({name:project.name,detail:'Proyecto incorporado al seguimiento.'});return;}
+      if(!previous){changes.push({id:project.id,name:project.name,detail:'Proyecto incorporado al seguimiento.'});return;}
       const deltas=[];
       if(Number(project.pending||0)!==Number(previous.pending||0))deltas.push('pendientes '+(Number(project.pending||0)-Number(previous.pending||0)>0?'+':'')+(Number(project.pending||0)-Number(previous.pending||0)));
       if(Number(project.completed||0)!==Number(previous.completed||0))deltas.push('completadas '+(Number(project.completed||0)-Number(previous.completed||0)>0?'+':'')+(Number(project.completed||0)-Number(previous.completed||0)));
@@ -957,12 +957,12 @@ async function loadWeeklyHistory() {
       if(!!project.stale!==!!previous.stale)deltas.push(project.stale?'ahora estancado':'ya no está estancado');
       if(!!project.needsDecision!==!!previous.needsDecision)deltas.push(project.needsDecision?'requiere decisión':'decisión resuelta');
       if(!!project.finalizable!==!!previous.finalizable)deltas.push(project.finalizable?'ahora es finalizable':'ya no es finalizable');
-      if(deltas.length)changes.push({name:project.name,detail:deltas.join(' · ')});
+      if(deltas.length)changes.push({id:project.id,name:project.name,detail:deltas.join(' · ')});
     });
     const newIds=new Set(newer.map(p=>p.id));
-    older.filter(p=>!newIds.has(p.id)).forEach(p=>changes.push({name:p.name,detail:'Ya no figura entre los proyectos activos.'}));
+    older.filter(p=>!newIds.has(p.id)).forEach(p=>changes.push({id:p.id,name:p.name,detail:'Ya no figura entre los proyectos activos.'}));
     if(!changes.length){const p=document.createElement('p');p.className='small';p.textContent='No se detectan cambios en los proyectos entre estas dos revisiones.';list.append(p);}
-    else changes.forEach(change=>{const line=document.createElement('div');line.className='small';line.style.margin='5px 0';const projectRef=newer.find(p=>p.name===change.name)||older.find(p=>p.name===change.name);if(projectRef?.id)appendWeeklyProjectLink(line,projectRef.id,change.name);else{const name=document.createElement('strong');name.textContent=change.name;line.append(name);}const detail=document.createElement('span');detail.textContent=': '+change.detail;line.append(detail);list.append(line);});
+    else changes.forEach(change=>{const line=document.createElement('div');line.className='small';line.style.margin='5px 0';if(change.id)appendWeeklyProjectLink(line,change.id,change.name);else{const name=document.createElement('strong');name.textContent=change.name;line.append(name);}const detail=document.createElement('span');detail.textContent=': '+change.detail;line.append(detail);list.append(line);});
     section.append(heading,list);root.append(section);
   } else if(data.filter(r=>r.completed_at).length>=2){
     const note=document.createElement('p');note.className='weekly-hint';note.textContent='La evolución detallada por proyecto estará disponible a partir de dos revisiones completadas con la nueva versión.';root.append(note);
