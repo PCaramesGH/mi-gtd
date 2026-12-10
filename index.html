@@ -206,7 +206,7 @@ h3{font-size:15px;color:#526b99}
 .history-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .history-heading h2{margin-bottom:8px}
 .history-task-row{display:grid;grid-template-columns:minmax(150px,1fr) minmax(190px,260px) auto;align-items:center;gap:9px}
-.history-task-row .task-title{margin:0}
+.history-task-row .task-title{margin:0;cursor:pointer}.history-task-row .task-title:hover{text-decoration:underline;color:#3157d5}.history-task-row .task-title:focus-visible{outline:2px solid #3157d5;outline-offset:3px;border-radius:3px}
 .history-task-actions{display:flex;gap:6px;align-items:center}
 .history-task-actions .icon-button{flex:0 0 34px}
 .project-heading>.project-status-action{flex:0 0 36px;margin:0}
@@ -248,7 +248,7 @@ h3{font-size:15px;color:#526b99}
 <header>
 <div class="header-brand"><h1>Mi GTD</h1></div>
 <p class="header-tagline">Tu Sistema Personal de Organización</p>
-<span class="header-version" id="appVersion">Versión 0.9.12</span>
+<span class="header-version" id="appVersion">Versión 0.9.13</span>
 </header>
 
 <main>
@@ -1683,13 +1683,15 @@ function renderHistory() {
   $('clearHistory').disabled = completed.length === 0;
   if (!completed.length) {
     container.textContent = 'Todavía no hay tareas completadas.';
-    return;
   }
   if(archivedRoot){
     if(!archived.length)archivedRoot.textContent='No hay tareas archivadas.';
     archived.forEach(task=>{
       const row=document.createElement('div');row.className='task history-task-row';
       const title=document.createElement('div');title.className='task-title';title.textContent=task.title||'Tarea sin título';
+      title.tabIndex=0;title.setAttribute('role','button');title.title='Abrir ficha de la acción';
+      title.addEventListener('click',()=>openTaskDetails(task.id));
+      title.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openTaskDetails(task.id);}});
       const meta=document.createElement('small');meta.className='small';
       const project=projects.find(p=>p.id===task.project_id);meta.textContent=(project?'Proyecto: '+project.name+' · ':'')+'Archivada';
       const actions=document.createElement('div');actions.className='history-task-actions';
@@ -1726,6 +1728,9 @@ function renderHistory() {
     const title = document.createElement('div');
     title.className = 'task-title';
     title.textContent = task.title || 'Tarea sin título';
+    title.tabIndex=0;title.setAttribute('role','button');title.title='Abrir ficha de la acción';
+    title.addEventListener('click',()=>openTaskDetails(task.id));
+    title.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openTaskDetails(task.id);}});
     const date = document.createElement('input');
     date.type = 'datetime-local';
     date.className = 'date-editor';
