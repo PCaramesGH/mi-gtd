@@ -605,6 +605,10 @@ let projects = [];
 let areas = [];
 let contexts = [];
 let notes = [];
+let noteSaveTimer = null;
+let noteSaving = false;
+let noteLastSavedSignature = '';
+let noteSaveQueued = false;
 let realtimeChannel = null;
 let loading = false;
 let currentView = 'inbox';
@@ -1252,7 +1256,26 @@ function renderNotes() {
   });
 }
 
+function noteFormSignature() {
+  return JSON.stringify({
+    topic: $('noteTopic').value.trim(),
+    title: $('noteTitle').value.trim(),
+    content: $('noteContent').value.trim(),
+    project_id: $('noteProject').value || null,
+    area_id: $('noteArea').value || null
+  });
+}
+
+function scheduleNoteSave() {
+  if (noteSaveTimer) clearTimeout(noteSaveTimer);
+  if (!$('noteTopic').value.trim() || !$('noteContent').value.trim()) return;
+  if (noteFormSignature() === noteLastSavedSignature) return;
+  $('notesStatus').textContent = 'Cambios pendientes de guardar...';
+  noteSaveTimer = setTimeout(() => persistNote(true), 850);
+}
+
 function openNoteEditor(note = null) {
+  if (noteSaveTimer) clearTimeout(noteSaveTimer);
   populateNoteRelationOptions(note?.project_id || '', note?.area_id || '');
   $('noteForm').dataset.noteId = note?.id || '';
   $('noteTopic').value = note?.topic || '';
@@ -1260,18 +1283,24 @@ function openNoteEditor(note = null) {
   $('noteContent').value = note?.content || '';
   $('noteProject').value = note?.project_id || '';
   $('noteArea').value = note?.area_id || '';
-  $('saveNote').textContent = note ? 'Guardar cambios' : 'Añadir nota';
+  $('saveNote').textContent = 'Guardar ahora';
+  $('cancelNoteEdit').textContent = 'Nueva nota';
   $('cancelNoteEdit').classList.toggle('hidden', !note);
-  $('notesStatus').textContent = note ? 'Editando anotación.' : '';
+  noteLastSavedSignature = note ? noteFormSignature() : '';
+  $('notesStatus').textContent = note ? 'Editando anotación. Los cambios se guardan automáticamente.' : '';
   $('noteTopic').focus();
   $('noteForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
-$('noteForm').addEventListener('submit', async event => {
-  event.preventDefault();
+async function persistNote(automatic = false) {
+  if (!currentUser || !workspaceId) return;
   const topic = $('noteTopic').value.trim();
   const content = $('noteContent').value.trim();
-  if (!topic || !content || !currentUser || !workspaceId) return;
+  if (!topic || !content) return;
+  const signature = noteFormSignature();
+  if (signature === noteLastSavedSignature) return;
+  if (noteSaving) { noteSaveQueued = true; return; }
+  noteSaving = true;
   const id = $('noteForm').dataset.noteId;
   const payload = {
     workspace_id: workspaceId,
@@ -1285,30 +1314,45 @@ $('noteForm').addEventListener('submit', async event => {
   };
   const button = $('saveNote');
   button.disabled = true;
-  $('notesStatus').textContent = id ? 'Guardando cambios...' : 'Guardando anotación...';
+  $('notesStatus').textContent = 'Guardando...';
   try {
     const result = id
       ? await supabase.from('notes').update(payload).eq('id', id).eq('workspace_id', workspaceId).eq('user_id', currentUser.id)
-      : await supabase.from('notes').insert(payload);
+      : await supabase.from('notes').insert(payload).select('id').single();
     if (result.error) throw result.error;
-    $('noteForm').reset();
-    $('noteForm').dataset.noteId = '';
-    $('saveNote').textContent = 'Añadir nota';
-    $('cancelNoteEdit').classList.add('hidden');
-    $('notesStatus').textContent = 'Anotación guardada.';
+    if (!id) $('noteForm').dataset.noteId = result.data.id;
+    noteLastSavedSignature = signature;
+    $('cancelNoteEdit').textContent = 'Nueva nota';
+    $('cancelNoteEdit').classList.remove('hidden');
+    $('notesStatus').textContent = automatic ? 'Guardado automáticamente.' : 'Anotación guardada.';
     await loadAll();
   } catch (error) {
     $('notesStatus').textContent = 'No se pudo guardar: ' + (error.message || String(error));
   } finally {
+    noteSaving = false;
     button.disabled = false;
+    if (noteSaveQueued || noteFormSignature() !== noteLastSavedSignature) {
+      noteSaveQueued = false;
+      scheduleNoteSave();
+    }
   }
+}
+
+$('noteForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (noteSaveTimer) clearTimeout(noteSaveTimer);
+  await persistNote(false);
 });
+$('noteForm').addEventListener('input', scheduleNoteSave);
+$('noteForm').addEventListener('change', scheduleNoteSave);
 $('cancelNoteEdit').addEventListener('click', () => {
+  if (noteSaveTimer) clearTimeout(noteSaveTimer);
   $('noteForm').reset();
   $('noteForm').dataset.noteId = '';
-  $('saveNote').textContent = 'Añadir nota';
+  $('saveNote').textContent = 'Guardar ahora';
   $('cancelNoteEdit').classList.add('hidden');
-  $('notesStatus').textContent = 'Edición cancelada.';
+  noteLastSavedSignature = '';
+  $('notesStatus').textContent = 'Formulario preparado para una nueva nota.';
   populateNoteRelationOptions();
 });
 $('notesSearch').addEventListener('input', renderNotes);
