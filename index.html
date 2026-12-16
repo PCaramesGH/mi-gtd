@@ -515,7 +515,7 @@ h3{font-size:15px;color:#526b99}
 <div class="grid">
   <div class="field">
     <strong>Descargar copia de seguridad</strong>
-    <p class="small">Guarda tus tareas, proyectos, áreas, contextos, etiquetas y revisiones semanales en un archivo JSON.</p>
+    <p class="small">Guarda tus tareas, proyectos, áreas, contextos, notas, etiquetas y revisiones semanales en un archivo JSON.</p>
     <button id="export" type="button">Descargar copia de seguridad</button>
   </div>
   <div class="field">
@@ -1170,6 +1170,7 @@ function populateNoteRelationOptions(selectedProject = '', selectedArea = '') {
 function renderNotes() {
   const root = $('notesList');
   if (!root) return;
+  populateNoteRelationOptions($('noteProject').value, $('noteArea').value);
   const query = $('notesSearch').value.trim().toLocaleLowerCase('es');
   const filtered = notes.filter(note => {
     const haystack = [note.topic, note.title, note.content,
@@ -2850,6 +2851,7 @@ $('logout').onclick = async () => {
   projects = [];
   areas = [];
   contexts = [];
+  notes = [];
 
   $('application').classList.add('hidden');
   $('login').classList.remove('hidden');
