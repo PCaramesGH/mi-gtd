@@ -79,6 +79,21 @@ body.ui-compact{padding:9px;font-size:13px}body.ui-compact section{padding:13px;
 .icon-button svg,.task-actions button svg{width:17px;height:17px;display:block}
 .icon-button:focus-visible,button:focus-visible{outline:3px solid #9bb8ff;outline-offset:2px}
 .nav{display:flex;gap:6px;flex-wrap:wrap;margin:13px 0}
+.note-topic-group{border:1px solid #e3eaf4;border-radius:10px;margin:12px 0;overflow:hidden}
+.note-topic-group>h3{margin:0;padding:10px 12px;background:#f5f7fb;color:#344563}
+.note-card{padding:12px;border-top:1px solid #e8edf5;background:#fff}
+.note-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.note-card-title{font-weight:650;overflow-wrap:anywhere}
+.note-card-meta{font-size:11px;color:#667085;margin-top:3px}
+.note-card-content{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;margin:9px 0 0;font-size:13px}
+.note-card-links{font-size:11px;color:#667085;margin-top:7px}
+.note-card-actions{display:flex;gap:5px;flex-shrink:0}
+.notes-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0 18px;padding:13px;border:1px solid #dfe7f4;border-radius:10px;background:#fbfcff}
+.notes-form .field.full{grid-column:1/-1}
+.notes-form textarea{min-height:145px}
+.notes-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.notes-toolbar input{flex:1;min-width:190px}
+@media(max-width:520px){.notes-form{grid-template-columns:1fr}.notes-form .field.full{grid-column:auto}.note-card-head{flex-direction:column}.note-card-actions{align-self:flex-end}}
  .nav button{background:#f0f3f8;color:#475467;border:1px solid #dce3ed;padding:8px 11px}
 .nav button[data-view="inbox"]:not(.active){background:#eaf1ff;color:#3157a4;border-color:#d6e3ff}
 .nav button[data-view="actions"]:not(.active){background:#e7f6f3;color:#087e70;border-color:#ccebe5}
@@ -255,7 +270,7 @@ h3{font-size:15px;color:#526b99}
 <header>
 <div class="header-brand"><h1>Mi GTD</h1></div>
 <p class="header-tagline">Tu Sistema Personal de Organización</p>
-<span class="header-version" id="appVersion">Versión 0.9.18</span>
+<span class="header-version" id="appVersion">Versión 0.9.19</span>
 </header>
 
 <main>
@@ -350,6 +365,7 @@ h3{font-size:15px;color:#526b99}
 <button data-view="contexts">Contextos</button>
 <button data-view="someday">Algún día</button>
 <button data-view="reference">Referencias</button>
+<button data-view="notes">Notas</button>
 <button data-view="weekly">Revisión semanal</button>
 <button data-view="history">Historial</button>
 </div>
@@ -432,7 +448,23 @@ h3{font-size:15px;color:#526b99}
 
 <section id="view-reference" class="hidden">
 <h2>Material de referencia</h2>
+<p class="small">Información puntual que quieres conservar y consultar, sin necesidad de desarrollarla en anotaciones sucesivas.</p>
 <div id="referenceTasks"></div>
+</section>
+
+<section id="view-notes" class="hidden">
+<h2>Notas por temas</h2>
+<p class="small">Un cuaderno personal para acumular anotaciones, ideas, conversaciones y decisiones. Cada nota queda fechada y se sincroniza entre tus dispositivos.</p>
+<form id="noteForm" class="notes-form">
+  <div class="field"><label for="noteTopic">Tema</label><input id="noteTopic" list="noteTopicSuggestions" placeholder="Ej. Tesla, Casa, Finanzas" required><datalist id="noteTopicSuggestions"></datalist></div>
+  <div class="field"><label for="noteTitle">Título de la anotación (opcional)</label><input id="noteTitle" placeholder="Ej. Revisión de la carga"></div>
+  <div class="field full"><label for="noteContent">Anotación</label><textarea id="noteContent" placeholder="Escribe aquí la información que quieras conservar..." required></textarea></div>
+  <div class="field"><label for="noteProject">Proyecto relacionado (opcional)</label><select id="noteProject"><option value="">Sin proyecto</option></select></div>
+  <div class="field"><label for="noteArea">Área relacionada (opcional)</label><select id="noteArea"><option value="">Sin área</option></select></div>
+  <div class="field full" style="display:flex;flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap"><button id="saveNote" type="submit">Añadir nota</button><button id="cancelNoteEdit" type="button" class="secondary hidden">Cancelar edición</button><span id="notesStatus" class="small" aria-live="polite"></span></div>
+</form>
+<div class="notes-toolbar"><input id="notesSearch" type="search" placeholder="Buscar en temas y anotaciones..." aria-label="Buscar en notas"><span id="notesCount" class="small"></span></div>
+<div id="notesList"></div>
 </section>
 
 <section id="view-weekly" class="hidden">
@@ -483,7 +515,7 @@ h3{font-size:15px;color:#526b99}
 <div class="grid">
   <div class="field">
     <strong>Descargar copia de seguridad</strong>
-    <p class="small">Guarda tus tareas, proyectos, áreas, contextos, etiquetas y revisiones semanales en un archivo JSON.</p>
+    <p class="small">Guarda tus tareas, proyectos, áreas, contextos, notas, etiquetas y revisiones semanales en un archivo JSON.</p>
     <button id="export" type="button">Descargar copia de seguridad</button>
   </div>
   <div class="field">
@@ -572,6 +604,11 @@ let tasks = [];
 let projects = [];
 let areas = [];
 let contexts = [];
+let notes = [];
+let noteSaveTimer = null;
+let noteSaving = false;
+let noteLastSavedSignature = '';
+let noteSaveQueued = false;
 let realtimeChannel = null;
 let loading = false;
 let currentView = 'inbox';
@@ -695,7 +732,13 @@ async function loadAll() {
       supabase.from('contexts')
         .select('*')
         .eq('workspace_id', workspaceId)
-        .order('name')
+        .order('name'),
+
+      supabase.from('notes')
+        .select('*')
+        .eq('workspace_id', workspaceId)
+        .eq('user_id', currentUser.id)
+        .order('updated_at', { ascending: false })
     ]);
 
     for (const result of results) {
@@ -706,6 +749,7 @@ async function loadAll() {
     projects = results[1].data || [];
     areas = results[2].data || [];
     contexts = results[3].data || [];
+    notes = results[4].data || [];
 
     renderAll();
     if (currentView === 'weekly') renderWeeklyPhases();
@@ -1109,9 +1153,215 @@ function renderAll() {
   renderProjects();
   renderAreas();
   renderContexts();
+  renderNotes();
   renderHistory();
   changeActionView(actionViewMode);
 }
+
+function populateNoteRelationOptions(selectedProject = '', selectedArea = '') {
+  $('noteProject').innerHTML = optionList(projects.filter(p => p.status !== 'archived'), selectedProject, 'Sin proyecto');
+  $('noteArea').innerHTML = optionList(areas.filter(a => !a.archived_at), selectedArea, 'Sin área');
+  const topics = [...new Set(notes.map(note => String(note.topic || '').trim()).filter(Boolean))]
+    .sort((a,b) => a.localeCompare(b, 'es'));
+  $('noteTopicSuggestions').innerHTML = '';
+  topics.forEach(topic => {
+    const option = document.createElement('option');
+    option.value = topic;
+    $('noteTopicSuggestions').append(option);
+  });
+}
+
+function renderNotes() {
+  const root = $('notesList');
+  if (!root) return;
+  populateNoteRelationOptions($('noteProject').value, $('noteArea').value);
+  const query = $('notesSearch').value.trim().toLocaleLowerCase('es');
+  const filtered = notes.filter(note => {
+    const haystack = [note.topic, note.title, note.content,
+      projects.find(p => p.id === note.project_id)?.name,
+      areas.find(a => a.id === note.area_id)?.name]
+      .filter(Boolean).join(' ').toLocaleLowerCase('es');
+    return !query || haystack.includes(query);
+  }).sort((a,b) => new Date(b.updated_at || b.created_at) - new Date(a.updated_at || a.created_at));
+  $('notesCount').textContent = filtered.length + ' anotación' + (filtered.length === 1 ? '' : 'es');
+  root.innerHTML = '';
+  if (!filtered.length) {
+    const empty = document.createElement('p');
+    empty.className = 'action-empty';
+    empty.textContent = query ? 'No hay anotaciones que coincidan con la búsqueda.' : 'Todavía no hay notas. Escribe la primera anotación en el formulario.';
+    root.append(empty);
+    return;
+  }
+  const groups = new Map();
+  filtered.forEach(note => {
+    const topic = String(note.topic || 'Sin tema').trim();
+    const key = topic.toLocaleLowerCase('es');
+    if (!groups.has(key)) groups.set(key, { topic, items: [] });
+    groups.get(key).items.push(note);
+  });
+  [...groups.values()].sort((a,b) => a.topic.localeCompare(b.topic, 'es')).forEach(group => {
+    const section = document.createElement('section');
+    section.className = 'note-topic-group';
+    const heading = document.createElement('h3');
+    heading.textContent = group.topic + ' · ' + group.items.length;
+    section.append(heading);
+    group.items.forEach(note => {
+      const card = document.createElement('article');
+      card.className = 'note-card';
+      const head = document.createElement('div');
+      head.className = 'note-card-head';
+      const info = document.createElement('div');
+      const title = document.createElement('div');
+      title.className = 'note-card-title';
+      title.textContent = note.title || 'Anotación';
+      const meta = document.createElement('div');
+      meta.className = 'note-card-meta';
+      const stamp = note.updated_at || note.created_at;
+      meta.textContent = (stamp ? new Date(stamp).toLocaleString('es-ES') : '');
+      if (note.updated_at && note.created_at && note.updated_at !== note.created_at) meta.textContent += ' · modificada';
+      info.append(title, meta);
+      const actions = document.createElement('div');
+      actions.className = 'note-card-actions';
+      actions.append(
+        iconButton('edit', 'Editar anotación', 'secondary', () => openNoteEditor(note)),
+        iconButton('trash', 'Eliminar anotación', 'red', async () => {
+          if (!confirm('¿Eliminar definitivamente esta anotación?')) return;
+          const { error } = await supabase.from('notes').delete()
+            .eq('id', note.id).eq('workspace_id', workspaceId).eq('user_id', currentUser.id);
+          if (error) { $('notesStatus').textContent = 'No se pudo eliminar: ' + error.message; return; }
+          $('notesStatus').textContent = 'Anotación eliminada.';
+          await loadAll();
+        })
+      );
+      head.append(info, actions);
+      card.append(head);
+      const content = document.createElement('p');
+      content.className = 'note-card-content';
+      content.textContent = note.content;
+      card.append(content);
+      const relations = [];
+      const project = projects.find(p => p.id === note.project_id);
+      const area = areas.find(a => a.id === note.area_id);
+      if (project) relations.push('Proyecto: ' + project.name);
+      if (area) relations.push('Área: ' + area.name);
+      if (relations.length) {
+        const links = document.createElement('div');
+        links.className = 'note-card-links';
+        links.textContent = relations.join(' · ');
+        card.append(links);
+      }
+      section.append(card);
+    });
+    root.append(section);
+  });
+}
+
+function noteFormSignature() {
+  return JSON.stringify({
+    topic: $('noteTopic').value.trim(),
+    title: $('noteTitle').value.trim(),
+    content: $('noteContent').value.trim(),
+    project_id: $('noteProject').value || null,
+    area_id: $('noteArea').value || null
+  });
+}
+
+function scheduleNoteSave() {
+  if (noteSaveTimer) clearTimeout(noteSaveTimer);
+  if (!$('noteTopic').value.trim() || !$('noteContent').value.trim()) return;
+  if (noteFormSignature() === noteLastSavedSignature) return;
+  $('notesStatus').textContent = 'Cambios pendientes de guardar...';
+  noteSaveTimer = setTimeout(() => persistNote(true), 850);
+}
+
+async function openNoteEditor(note = null) {
+  if (noteSaveTimer) clearTimeout(noteSaveTimer);
+  if ($('noteTopic').value.trim() && $('noteContent').value.trim() && noteFormSignature() !== noteLastSavedSignature) {
+    await persistNote(true);
+  }
+  populateNoteRelationOptions(note?.project_id || '', note?.area_id || '');
+  $('noteForm').dataset.noteId = note?.id || '';
+  $('noteTopic').value = note?.topic || '';
+  $('noteTitle').value = note?.title || '';
+  $('noteContent').value = note?.content || '';
+  $('noteProject').value = note?.project_id || '';
+  $('noteArea').value = note?.area_id || '';
+  $('saveNote').textContent = 'Guardar ahora';
+  $('cancelNoteEdit').textContent = 'Nueva nota';
+  $('cancelNoteEdit').classList.toggle('hidden', !note);
+  noteLastSavedSignature = note ? noteFormSignature() : '';
+  $('notesStatus').textContent = note ? 'Editando anotación. Los cambios se guardan automáticamente.' : '';
+  $('noteTopic').focus();
+  $('noteForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+async function persistNote(automatic = false) {
+  if (!currentUser || !workspaceId) return;
+  const topic = $('noteTopic').value.trim();
+  const content = $('noteContent').value.trim();
+  if (!topic || !content) return;
+  const signature = noteFormSignature();
+  if (signature === noteLastSavedSignature) return;
+  if (noteSaving) { noteSaveQueued = true; return; }
+  noteSaving = true;
+  const id = $('noteForm').dataset.noteId;
+  const payload = {
+    workspace_id: workspaceId,
+    user_id: currentUser.id,
+    topic,
+    title: $('noteTitle').value.trim(),
+    content,
+    project_id: $('noteProject').value || null,
+    area_id: $('noteArea').value || null,
+    updated_at: new Date().toISOString()
+  };
+  const button = $('saveNote');
+  button.disabled = true;
+  $('notesStatus').textContent = 'Guardando...';
+  try {
+    const result = id
+      ? await supabase.from('notes').update(payload).eq('id', id).eq('workspace_id', workspaceId).eq('user_id', currentUser.id)
+      : await supabase.from('notes').insert(payload).select('id').single();
+    if (result.error) throw result.error;
+    if (!id) $('noteForm').dataset.noteId = result.data.id;
+    noteLastSavedSignature = signature;
+    $('cancelNoteEdit').textContent = 'Nueva nota';
+    $('cancelNoteEdit').classList.remove('hidden');
+    $('notesStatus').textContent = automatic ? 'Guardado automáticamente.' : 'Anotación guardada.';
+    await loadAll();
+  } catch (error) {
+    $('notesStatus').textContent = 'No se pudo guardar: ' + (error.message || String(error));
+  } finally {
+    noteSaving = false;
+    button.disabled = false;
+    if (noteSaveQueued || noteFormSignature() !== noteLastSavedSignature) {
+      noteSaveQueued = false;
+      scheduleNoteSave();
+    }
+  }
+}
+
+$('noteForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (noteSaveTimer) clearTimeout(noteSaveTimer);
+  await persistNote(false);
+});
+$('noteForm').addEventListener('input', scheduleNoteSave);
+$('noteForm').addEventListener('change', scheduleNoteSave);
+$('cancelNoteEdit').addEventListener('click', async () => {
+  if (noteSaveTimer) clearTimeout(noteSaveTimer);
+  if ($('noteTopic').value.trim() && $('noteContent').value.trim() && noteFormSignature() !== noteLastSavedSignature) {
+    await persistNote(true);
+  }
+  $('noteForm').reset();
+  $('noteForm').dataset.noteId = '';
+  $('saveNote').textContent = 'Guardar ahora';
+  $('cancelNoteEdit').classList.add('hidden');
+  noteLastSavedSignature = '';
+  $('notesStatus').textContent = 'Formulario preparado para una nueva nota.';
+  populateNoteRelationOptions();
+});
+$('notesSearch').addEventListener('input', renderNotes);
 
 function optionList(items, selected, placeholder) {
   let html = `<option value="">${placeholder}</option>`;
@@ -2061,6 +2311,13 @@ function startRealtime() {
       filter: 'workspace_id=eq.' + workspaceId
     }, () => loadAll())
 
+    .on('postgres_changes', {
+      event: '*',
+      schema: 'public',
+      table: 'notes',
+      filter: 'workspace_id=eq.' + workspaceId
+    }, () => loadAll())
+
     .subscribe((status) => {
       $('syncStatus').textContent =
         status === 'SUBSCRIBED'
@@ -2477,6 +2734,7 @@ document.querySelectorAll('[data-view]').forEach(button => {
       'contexts',
       'someday',
       'reference',
+      'notes',
       'weekly'
     ].forEach(view => {
       $('view-' + view).classList.toggle(
@@ -2488,6 +2746,7 @@ document.querySelectorAll('[data-view]').forEach(button => {
     if (currentView === 'waiting') renderWaitingTasks();
     if (currentView === 'history') renderHistory();
     if (currentView === 'weekly') loadWeeklyReview();
+    if (currentView === 'notes') renderNotes();
   });
 });
 
@@ -2642,6 +2901,7 @@ $('logout').onclick = async () => {
   projects = [];
   areas = [];
   contexts = [];
+  notes = [];
 
   $('application').classList.add('hidden');
   $('login').classList.remove('hidden');
@@ -2666,7 +2926,8 @@ async function createBackupPayload() {
     supabase.from('areas').select('*').eq('workspace_id', workspaceId),
     supabase.from('contexts').select('*').eq('workspace_id', workspaceId),
     supabase.from('weekly_reviews').select('*').eq('workspace_id', workspaceId).eq('user_id', currentUser.id),
-    supabase.from('tags').select('*').eq('workspace_id', workspaceId)
+    supabase.from('tags').select('*').eq('workspace_id', workspaceId),
+    supabase.from('notes').select('*').eq('workspace_id', workspaceId).eq('user_id', currentUser.id)
   ]);
   for (const result of results) if (result.error) throw result.error;
   const taskRows = results[0].data || [];
@@ -2684,7 +2945,8 @@ async function createBackupPayload() {
     data: {
       tasks: taskRows, projects: results[1].data || [], areas: results[2].data || [],
       contexts: results[3].data || [], weekly_reviews: results[4].data || [],
-      tags: results[5].data || [], task_tags: taskTagRows
+      tags: results[5].data || [], task_tags: taskTagRows,
+      notes: results[6].data || []
     }
   };
 }
@@ -2739,7 +3001,7 @@ $('restoreBackup').addEventListener('click', async () => {
   if (backup.workspace?.id && backup.workspace.id !== workspaceId) {
     $('backupStatus').textContent = 'Esta copia pertenece a otro espacio de trabajo. Por seguridad, solo se permite restaurar en el espacio de origen.'; return;
   }
-  const counts = ['tasks','projects','areas','contexts','weekly_reviews','tags','task_tags']
+  const counts = ['tasks','projects','areas','contexts','weekly_reviews','tags','task_tags','notes']
     .map(key => `${(data[key] || []).length} ${key}`).join(', ');
   const accepted = confirm(`Se combinarán estos datos con el espacio actual:
 ${counts}
@@ -2759,6 +3021,7 @@ Los registros con el mismo ID se actualizarán. Los registros actuales que no es
     await upsertBackupRows('tasks', data.tasks || []);
     await upsertBackupRows('task_tags', data.task_tags || [], 'task_id,tag_id', row => { delete row.workspace_id; return row; });
     await upsertBackupRows('weekly_reviews', data.weekly_reviews || [], 'id', row => ({ ...row, user_id: currentUser.id }));
+    await upsertBackupRows('notes', data.notes || [], 'id', row => ({ ...row, user_id: currentUser.id }));
     await loadAll();
     if (currentView === 'weekly') await loadWeeklyReview();
     $('backupStatus').textContent = 'Restauración completada. Los datos se han combinado; no se han eliminado registros.';
@@ -2783,7 +3046,7 @@ supabase.auth.onAuthStateChange((event, session) => {
   }
   if (event === 'SIGNED_OUT') {
     stopRealtime(); currentUser = null; workspaceId = null;
-    tasks = []; projects = []; areas = []; contexts = [];
+    tasks = []; projects = []; areas = []; contexts = []; notes = [];
     $('application').classList.add('hidden');
     $('passwordRecovery').classList.add('hidden');
     $('login').classList.remove('hidden');
