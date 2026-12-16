@@ -270,7 +270,7 @@ h3{font-size:15px;color:#526b99}
 <header>
 <div class="header-brand"><h1>Mi GTD</h1></div>
 <p class="header-tagline">Tu Sistema Personal de Organización</p>
-<span class="header-version" id="appVersion">Versión 0.9.18</span>
+<span class="header-version" id="appVersion">Versión 0.9.19</span>
 </header>
 
 <main>
@@ -1274,8 +1274,11 @@ function scheduleNoteSave() {
   noteSaveTimer = setTimeout(() => persistNote(true), 850);
 }
 
-function openNoteEditor(note = null) {
+async function openNoteEditor(note = null) {
   if (noteSaveTimer) clearTimeout(noteSaveTimer);
+  if ($('noteTopic').value.trim() && $('noteContent').value.trim() && noteFormSignature() !== noteLastSavedSignature) {
+    await persistNote(true);
+  }
   populateNoteRelationOptions(note?.project_id || '', note?.area_id || '');
   $('noteForm').dataset.noteId = note?.id || '';
   $('noteTopic').value = note?.topic || '';
@@ -1345,8 +1348,11 @@ $('noteForm').addEventListener('submit', async event => {
 });
 $('noteForm').addEventListener('input', scheduleNoteSave);
 $('noteForm').addEventListener('change', scheduleNoteSave);
-$('cancelNoteEdit').addEventListener('click', () => {
+$('cancelNoteEdit').addEventListener('click', async () => {
   if (noteSaveTimer) clearTimeout(noteSaveTimer);
+  if ($('noteTopic').value.trim() && $('noteContent').value.trim() && noteFormSignature() !== noteLastSavedSignature) {
+    await persistNote(true);
+  }
   $('noteForm').reset();
   $('noteForm').dataset.noteId = '';
   $('saveNote').textContent = 'Guardar ahora';
